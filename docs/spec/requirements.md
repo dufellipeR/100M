@@ -65,7 +65,7 @@ App desktop pessoal (Linux + Windows) para **acompanhar e motivar a jornada até
 - **RF-05.4** Sem gráfico de preço de mercado.
 
 ### RF-06 Preços (CoinGecko)
-- **RF-06.1** Botão **Atualizar** que busca BTC em BRL e USD. Não há polling nem atualização ao vivo.
+- **RF-06.1** A cotação (BTC em BRL e USD) é buscada **automaticamente ao abrir o app** (após o desbloqueio) e **após registrar um novo aporte**, além do botão **Atualizar**. As buscas automáticas são silenciosas (o resultado aparece só no selo de status) e respeitam o cooldown. Não há polling nem atualização ao vivo.
 - **RF-06.2** O último snapshot válido é guardado no vault e usado ao abrir o app, com o indicativo "atualizado em dd/mm/aaaa hh:mm".
 - **RF-06.3** **Status da fonte sempre visível**, com estes estados:
   - 🟢 **OK**: o último refresh funcionou.

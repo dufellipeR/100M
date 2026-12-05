@@ -40,6 +40,19 @@
       ready = true;
     } catch (err) {
       toasts.push(toAppError(err).message, "error");
+      return;
+    }
+    autoRefreshPrice(); // RF-06.1: fresh quote on open
+  }
+
+  /** Silent refresh (on open / after a new contribution): the status badge
+   *  shows the outcome; toasts are reserved for the manual button. A refresh
+   *  inside the cooldown is skipped by the backend. */
+  async function autoRefreshPrice() {
+    try {
+      if (await pricing.refresh()) await portfolio.reloadSummary();
+    } catch {
+      /* storage errors surface on the next explicit action */
     }
   }
 
@@ -67,6 +80,7 @@
     editing = null;
     toasts.push(wasEditing ? "Aporte atualizado." : `+${formatBTC(res.transaction.sats)} BTC registrados.`, "success");
     if (res.rateWarning) toasts.push(res.rateWarning, "info", 9000);
+    if (!wasEditing) autoRefreshPrice(); // RF-06.1: fresh quote after a new contribution
     const fresh = res.newMilestones ?? [];
     if (fresh.length) {
       const top = Math.max(...fresh);

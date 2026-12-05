@@ -171,7 +171,8 @@ tasks:
     cmds:
       - mkdir -p {{.ROOT_DIR}}/build/linux/appimage
       - wails3 generate .desktop -name "21M" -genericname "Meta de Bitcoin" -comment "Sua jornada rumo a 1 bitcoin" -keywords "bitcoin;btc;sats;meta;" -exec "{{.EXEC}}" -icon "{{.ICON}}" -outputfile "{{.ROOT_DIR}}/build/linux/{{.APP_NAME}}.desktop" -categories "{{.CATEGORIES}}"
-      - echo "StartupWMClass={{.APP_NAME}}" >> "{{.ROOT_DIR}}/build/linux/{{.APP_NAME}}.desktop"
+      # must equal LinuxAppID in internal/app/app.go (window app_id on Wayland)
+      - echo "StartupWMClass=app.twentyonem" >> "{{.ROOT_DIR}}/build/linux/{{.APP_NAME}}.desktop"
     vars:
       APP_NAME: '{{.APP_NAME}}'
       EXEC: '{{.APP_NAME}}'

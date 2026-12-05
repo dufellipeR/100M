@@ -195,7 +195,7 @@ O adaptador CoinGecko fica em `pricing/coingecko` (importado só pelo `internal/
 | Timeout | 10 s por requisição (`context`). |
 | Retry | Até 2 retentativas com backoff de 0,5 s e 1,5 s, com jitter. Só em erro de rede, timeout e 5xx. **Nunca** em 4xx. |
 | 429 | Não faz retry. Lê o `Retry-After` e o botão Atualizar fica bloqueado até esse momento. |
-| Cooldown | O botão Atualizar tem um cooldown mínimo de 30 s no cliente. |
+| Cooldown | Mínimo de 30 s entre consultas (manuais ou automáticas). Uma busca automática dentro do cooldown é ignorada em silêncio. |
 | Validação | Decodificação estrita. Campos ausentes, preço ≤ 0 ou absurdo (desvio > 90 % do último snapshot) viram `ErrBadResponse`. |
 | Tamanho | Body limitado a 1 MiB (`io.LimitReader`). |
 | User-Agent | Genérico: `21M-desktop/<versão>`. |

@@ -10,4 +10,4 @@ Keywords=bitcoin;btc;sats;meta;
 Version=1.0
 GenericName=Meta de Bitcoin
 StartupNotify=false
-StartupWMClass=twentyonem
+StartupWMClass=app.twentyonem

@@ -20,6 +20,9 @@ import (
 // Version is the app version (overridable with -ldflags "-X").
 var Version = "0.1.0"
 
+// LinuxAppID is the GTK application id / Wayland app_id.
+const LinuxAppID = "app.twentyonem"
+
 // Modules groups the wired module services (useful for tests).
 type Modules struct {
 	Vault     *vault.Vault
@@ -79,9 +82,10 @@ func New(assets fs.FS) (*App, error) {
 			application.NewService(&services.SettingsService{S: m.Settings, P: m.Portfolio}),
 		},
 		MarshalError: marshalError,
-		// matches the installed twentyonem.desktop so the dock groups the
-		// window under the 21M icon
-		Linux: application.LinuxOptions{ProgramName: "twentyonem"},
+		// On Wayland the window's app_id comes from these; GNOME matches it to
+		// StartupWMClass in the installed twentyonem.desktop to show the icon
+		// in the dock. Keep LinuxAppID in sync with build/linux/Taskfile.yml.
+		Linux: application.LinuxOptions{ApplicationID: LinuxAppID, ProgramName: LinuxAppID},
 		Assets: application.AssetOptions{
 			Handler: application.AssetFileServerFS(assets),
 		},
