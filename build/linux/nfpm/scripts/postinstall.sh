@@ -18,6 +18,11 @@ else
   echo "Warning: update-mime-database command not found. Custom URL schemes may not be immediately recognized." >&2
 fi
 
+# Refresh the icon cache so the launcher shows the 21M icon right away
+if command -v gtk-update-icon-cache >/dev/null 2>&1; then
+  gtk-update-icon-cache -q -t -f /usr/share/icons/hicolor || true
+fi
+
 # Load the AppArmor profile that lets WebKitGTK sandbox web content
 # (Ubuntu 24.04+ restricts unprivileged user namespaces).
 if [ -f /etc/apparmor.d/twentyonem ] && command -v apparmor_parser >/dev/null 2>&1; then

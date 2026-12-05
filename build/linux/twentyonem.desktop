@@ -1,10 +1,13 @@
 [Desktop Entry]
 Type=Application
-Name=twentyonem
+Name=21M
 Exec=twentyonem
 Icon=twentyonem
 Categories=Office;Finance;
+Comment=Sua jornada rumo a 1 bitcoin
 Terminal=false
-Keywords=wails
+Keywords=bitcoin;btc;sats;meta;
 Version=1.0
+GenericName=Meta de Bitcoin
 StartupNotify=false
+StartupWMClass=twentyonem

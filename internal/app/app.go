@@ -79,6 +79,9 @@ func New(assets fs.FS) (*App, error) {
 			application.NewService(&services.SettingsService{S: m.Settings, P: m.Portfolio}),
 		},
 		MarshalError: marshalError,
+		// matches the installed twentyonem.desktop so the dock groups the
+		// window under the 21M icon
+		Linux: application.LinuxOptions{ProgramName: "twentyonem"},
 		Assets: application.AssetOptions{
 			Handler: application.AssetFileServerFS(assets),
 		},
