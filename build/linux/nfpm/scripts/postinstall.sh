@@ -18,4 +18,10 @@ else
   echo "Warning: update-mime-database command not found. Custom URL schemes may not be immediately recognized." >&2
 fi
 
+# Load the AppArmor profile that lets WebKitGTK sandbox web content
+# (Ubuntu 24.04+ restricts unprivileged user namespaces).
+if [ -f /etc/apparmor.d/twentyonem ] && command -v apparmor_parser >/dev/null 2>&1; then
+  apparmor_parser -r -W /etc/apparmor.d/twentyonem || echo "Warning: could not load AppArmor profile for 21M." >&2
+fi
+
 exit 0

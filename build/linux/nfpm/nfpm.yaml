@@ -23,6 +23,9 @@ contents:
     dst: "/usr/share/icons/hicolor/128x128/apps/twentyonem.png"
   - src: "./build/linux/twentyonem.desktop"
     dst: "/usr/share/applications/twentyonem.desktop"
+  - src: "./build/linux/apparmor/twentyonem"
+    dst: "/etc/apparmor.d/twentyonem"
+    type: config
 
 # Default dependencies for the GTK4 + WebKitGTK 6.0 stack (Ubuntu 24.04+ / Debian 13+)
 depends:

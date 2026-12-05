@@ -1,0 +1,18 @@
+# AppArmor profile for 21M.
+#
+# Ubuntu 24.04+ blocks unprivileged user namespaces unless the program has a
+# profile that allows them. WebKitGTK needs them to sandbox web content with
+# bubblewrap; without this profile the app aborts with
+# "bwrap: setting up uid map: Permission denied".
+#
+# Like /etc/apparmor.d/epiphany, this profile confines nothing else: it only
+# names the application and grants `userns`.
+
+abi <abi/4.0>,
+include <tunables/global>
+
+profile twentyonem /usr/local/bin/twentyonem flags=(unconfined) {
+  userns,
+
+  include if exists <local/twentyonem>
+}

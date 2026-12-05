@@ -35,6 +35,16 @@ wails3 package GOOS=windows   # Windows: instalador NSIS (requer makensis)
 
 O build de Windows (`wails3 build GOOS=windows`) compila a partir do Linux sem CGO. O instalador precisa do `makensis` (`sudo apt install nsis`) ou do workflow de CI (`.github/workflows/ci.yml`), que empacota em um runner Windows.
 
+### Ubuntu 24.04+: erro `bwrap: setting up uid map: Permission denied`
+
+O Ubuntu 24.04 bloqueia *user namespaces* para programas sem perfil AppArmor, e o WebKitGTK precisa deles para isolar o conteúdo web. Os apps do próprio sistema (ex.: Epiphany) têm um perfil que libera isso, e o 21M também precisa de um:
+
+- **Instalado pelo `.deb`:** o perfil `/etc/apparmor.d/twentyonem` vem no pacote e é carregado na instalação.
+- **Binário de desenvolvimento (`bin/twentyonem`):** rode uma vez `sudo scripts/apparmor-dev.sh` (desfazer: `--remove`).
+- **AppImage:** o caminho muda a cada execução, então não dá para criar um perfil fixo. No Ubuntu 24.04+, prefira o `.deb`.
+
+O perfil não restringe nem libera mais nada: só dá nome ao app e permite `userns`, exatamente como o perfil do Epiphany.
+
 ## Arquitetura
 
 Monolito modular: cada módulo em `internal/modules/` é um pacote com fronteira explícita. Eles se comunicam por interfaces (ports) ligadas em `internal/app`.
