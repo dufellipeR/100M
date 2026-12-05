@@ -37,7 +37,7 @@ const (
 	keySize    = chacha20poly1305.KeySize
 	nonceSize  = chacha20poly1305.NonceSizeX
 	headerSize = 4 + 1 + 1 + 4 + 4 + 1 + saltSize // 31
-	prefixSize = headerSize + nonceSize          // 55
+	prefixSize = headerSize + nonceSize           // 55
 )
 
 var (
