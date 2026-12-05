@@ -1,0 +1,107 @@
+# 21M — Requisitos
+
+> Status: **rascunho para aprovação** · Data: 2026-12-05
+
+## 1. Visão
+
+App desktop pessoal (Linux + Windows) para **acompanhar e motivar a jornada até 1 BTC** (ou outra meta). O foco é controle pessoal e motivação: não é um app de trading, não mostra gráfico de preço do mercado e não atualiza ao vivo.
+
+## 2. Glossário
+
+| Termo | Definição |
+|---|---|
+| **sats** | 1 BTC = 100.000.000 sats. É a unidade interna de quantidade. |
+| **Meta** | Quantidade alvo em sats. Padrão: 100.000.000 (1 BTC). |
+| **Aporte** | Uma transação de entrada: compra ou recebimento a custo zero. |
+| **Custo total** | Soma, em BRL, de tudo o que foi pago nos aportes. |
+| **Preço médio** | Custo total ÷ BTC acumulado. |
+| **Vault** | Arquivo único, criptografado, com todos os dados do usuário. |
+| **Snapshot de preço** | Último preço BTC/BRL e BTC/USD obtido no refresh, com data e hora. |
+
+## 3. Requisitos funcionais
+
+### RF-01 Vault (dados criptografados em repouso)
+- **RF-01.1** Na primeira execução, o app pede a criação de uma senha (mínimo de 8 caracteres, digitada duas vezes) e mostra um aviso claro: *"Se esquecer a senha, os dados não podem ser recuperados."*
+- **RF-01.2** Nas execuções seguintes, o app abre na tela de desbloqueio. Sem a senha correta, nenhum dado é exibido.
+- **RF-01.3** Senha errada ou arquivo adulterado geram uma mensagem de erro, e os dados nunca são parcialmente carregados.
+- **RF-01.4** O usuário pode **trocar a senha**. Isso exige a senha atual, e o vault é recifrado.
+- **RF-01.5** Não há bloqueio automático. O vault fica aberto até o app ser fechado (ou até o botão "Bloquear", opcional).
+- **RF-01.6** **Exportar:** salva uma cópia do próprio arquivo do vault (continua cifrado) em um local escolhido pelo usuário.
+- **RF-01.7** **Importar:** o usuário escolhe um arquivo de vault e digita a senha dele. O arquivo só substitui o atual se abrir com sucesso, e o vault anterior é guardado como backup `.bak`.
+- **RF-01.8** Nenhum dado do usuário é gravado em disco sem criptografia: nem logs, nem cache, nem config.
+
+### RF-02 Transações (aportes)
+- **RF-02.1** Criar um aporte com: **data da compra**, **quantidade** (em BTC ou sats, com alternância), **valor pago em BRL** (pode ser 0, já incluindo eventuais taxas) e **nota** (opcional).
+- **RF-02.2** Aportes com valor pago 0 são aceitos (sats recebidos de graça, trabalho, cashback…).
+- **RF-02.3** A quantidade deve ser > 0 e ter no máximo 8 casas decimais em BTC. O valor em BRL deve ser ≥ 0, com 2 casas.
+- **RF-02.4** O valor em USD do aporte usa a **cotação USD/BRL do dia da compra**. Ao salvar, o app tenta buscar essa cotação. Se a busca falhar, ou se a data estiver fora do alcance da API, o usuário pode digitar a cotação manualmente ou deixar pendente. O USD daquele aporte aparece como "—" e é sinalizado.
+- **RF-02.5** Listar, editar e excluir aportes (excluir pede confirmação).
+- **RF-02.6** Não existem saídas, vendas ou envios nesta versão.
+
+### RF-03 Meta e progresso
+- **RF-03.1** A meta padrão é 1 BTC e pode ser configurada (ex.: 0,1 / 0,5 / 2 BTC).
+- **RF-03.2** Progresso = sats acumulados ÷ meta, exibido com 2 a 4 casas (ex.: `12,3456 %`).
+- **RF-03.3** **Visual híbrido (opção D):**
+  - Uma moeda Bitcoin em SVG, cinza e dessaturada, enchida por um **"líquido" laranja com ondulação** na altura proporcional ao progresso.
+  - **Marcos** na lateral, relativos à meta: 1 %, 10 %, 25 %, 50 %, 75 % e 100 %. Os marcos já atingidos ficam acesos.
+  - **Celebração:** uma animação curta quando um aporte faz o progresso cruzar um marco. Cada marco celebra **uma única vez**.
+  - **Alternância para o modo Mosaico:** a moeda vira uma grade de 100×100 células, e cada célula vale meta/10.000. As células acesas representam o acumulado.
+- **RF-03.4** Quando o usuário pede movimento reduzido (`prefers-reduced-motion`), as animações são desativadas.
+- **RF-03.5** Se o acumulado passar da meta, o visual fica cheio e mostra o excedente (ex.: `112 %`).
+
+### RF-04 Painel de números
+- **RF-04.1** **BTC acumulado** (BTC e sats).
+- **RF-04.2** **Valor atual da carteira** em BRL e USD (acumulado × preço do último refresh).
+- **RF-04.3** **Custo total** em BRL (e em USD, quando todas as cotações históricas existem).
+- **RF-04.4** **Preço médio** em BRL (e USD).
+- **RF-04.5** **Ganho/perda não realizado:** valor atual − custo total, em valor absoluto e em %, nas duas moedas. Verde para ganho, vermelho para perda.
+- **RF-04.6** **Quanto falta para a meta:** em sats/BTC e o custo estimado em BRL pelo preço atual.
+
+### RF-05 Gráfico
+- **RF-05.1** Gráfico de **evolução do BTC acumulado no tempo** (linha em degraus, data × BTC), feito com Apache ECharts.
+- **RF-05.2** Linha horizontal marcando a meta, e os marcos como linhas tracejadas sutis.
+- **RF-05.3** Tooltip com data, BTC acumulado e o aporte daquele dia.
+- **RF-05.4** Sem gráfico de preço de mercado.
+
+### RF-06 Preços (CoinGecko)
+- **RF-06.1** Botão **Atualizar** que busca BTC em BRL e USD. Não há polling nem atualização ao vivo.
+- **RF-06.2** O último snapshot válido é guardado no vault e usado ao abrir o app, com o indicativo "atualizado em dd/mm/aaaa hh:mm".
+- **RF-06.3** **Status da fonte sempre visível**, com estes estados:
+  - 🟢 **OK**: o último refresh funcionou.
+  - 🟡 **Desatualizado**: usando o snapshot antigo, com mais de 24 h, ou o último refresh falhou mas existe cache.
+  - 🔴 **Indisponível**: falhou e não há cache. Os valores em moeda aparecem como "—", mas o progresso em BTC continua funcionando.
+- **RF-06.4** A falha mostra um motivo legível: sem internet, timeout, limite de requisições (429), erro do servidor (5xx), resposta inesperada (mudança de formato) ou chave inválida.
+- **RF-06.5** Uma chave *Demo API* da CoinGecko opcional pode ser configurada (guardada dentro do vault).
+- **RF-06.6** O app funciona 100 % offline para cadastro e progresso. Só os valores em moeda dependem da API.
+
+### RF-07 Configurações
+- Meta, chave da CoinGecko, unidade padrão de entrada (BTC ou sats), trocar senha, exportar e importar.
+
+## 4. Requisitos não funcionais
+
+| ID | Requisito |
+|---|---|
+| RNF-01 | **Plataformas:** Linux x64 (AppImage + .deb) e Windows x64 (instalador NSIS). |
+| RNF-02 | **Stack:** Go + Wails v3, frontend Svelte 5 + TypeScript + Tailwind, gráficos Apache ECharts. Só tema escuro. |
+| RNF-03 | **Arquitetura:** monolito modular (ver `design.md`). Módulos isolados, com fronteiras explícitas. |
+| RNF-04 | **Precisão:** quantidades em `int64` sats e dinheiro em `int64` centavos. Zero `float` em cálculo persistido. A conversão de float só acontece na exibição. |
+| RNF-05 | **Criptografia:** Argon2id para derivar a chave e XChaCha20-Poly1305 (AEAD), em Go puro, sem CGO. |
+| RNF-06 | **Integridade:** gravação atômica (tmp + fsync + rename) e backup da versão anterior. |
+| RNF-07 | **Resiliência da API:** timeout de 10 s, até 2 retentativas com backoff (exceto em 4xx) e validação da resposta antes de aceitar. |
+| RNF-08 | **Desempenho:** desbloqueio em ≤ 1,5 s em uma máquina comum. A UI responde com até 10.000 aportes. |
+| RNF-09 | **Idioma:** interface em pt-BR, números no formato brasileiro (`1.234,56`). O código fica em inglês. |
+| RNF-10 | **Testes:** cobertura dos módulos de domínio, crypto e adaptador da API com testes unitários Go. Formatadores do frontend testados com Vitest. |
+
+## 5. Fora de escopo (v1)
+- Saídas, vendas, envios e cálculo de ganho realizado.
+- Leitura de carteiras ou xpub on-chain.
+- Gráfico de preço de mercado.
+- Recuperação de senha, bloqueio automático e modo privacidade.
+- Sincronização em nuvem, mobile, tema claro.
+
+## 6. Ideias futuras (backlog)
+- Gráfico de barras de **aportes por mês** (em sats), útil para ver constância e DCA.
+- Gráfico de **evolução do preço médio** ao longo do tempo.
+- **Projeção:** "no ritmo atual, você chega à meta em ~X meses".
+- Provedor de preço secundário (mempool.space / Binance) como fallback.
+- Importar CSV de exchanges.

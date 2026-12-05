@@ -1,0 +1,22 @@
+# Go / Wails
+bin/
+build/bin/
+*.exe
+*.test
+*.out
+
+# Frontend
+frontend/node_modules/
+frontend/dist/
+frontend/bindings/
+
+# Vault files (never commit user data)
+*.21m
+*.21m.bak
+*.21m.tmp
+
+# Editor / OS
+.idea/
+.vscode/
+.DS_Store
+*.swp
