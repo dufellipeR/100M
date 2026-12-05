@@ -1,0 +1,137 @@
+<script lang="ts">
+  import type { ChangeResult, Transaction, TxInput } from "$bindings/modules/portfolio";
+  import { toAppError } from "$shared/api/errors";
+  import { centsToInput, rateToInput, satsToInput, todayISO } from "$shared/format/format";
+  import Button from "$shared/ui/Button.svelte";
+  import Field from "$shared/ui/Field.svelte";
+  import Modal from "$shared/ui/Modal.svelte";
+  import { inputClass } from "$shared/ui/input";
+  import { portfolio } from "./store.svelte";
+
+  interface Props {
+    editing?: Transaction | null;
+    defaultUnit: "btc" | "sats";
+    onclose: () => void;
+    onsaved: (res: ChangeResult) => void;
+  }
+  let { editing = null, defaultUnit, onclose, onsaved }: Props = $props();
+
+  const today = todayISO();
+  // Initial values are captured once when the form opens.
+  const init = (() => {
+    const t = editing;
+    return {
+      date: t?.date ?? today,
+      unit: (t ? "btc" : defaultUnit) as "btc" | "sats",
+      amount: t ? satsToInput(t.sats) : "",
+      paidBrl: t ? centsToInput(t.paid_brl) : "",
+      rate: t?.rate_source === "manual" && t.usd_brl_rate != null ? rateToInput(t.usd_brl_rate) : "",
+      note: t?.note ?? "",
+      pendingRate: t != null && t.usd_brl_rate == null && t.paid_brl > 0,
+    };
+  })();
+  let date = $state(init.date);
+  let unit = $state(init.unit);
+  let amount = $state(init.amount);
+  let paidBrl = $state(init.paidBrl);
+  let rate = $state(init.rate);
+  let note = $state(init.note);
+  let showAdvanced = $state(init.rate !== "" || init.pendingRate);
+
+  let busy = $state(false);
+  let errors = $state<Record<string, string>>({});
+  let general = $state("");
+
+  const oldDay = $derived(Date.parse(today) - Date.parse(date) > 364 * 86_400_000);
+
+  async function submit(e: SubmitEvent) {
+    e.preventDefault();
+    busy = true;
+    errors = {};
+    general = "";
+    const input: TxInput = { date, amount, unit, paidBrl: paidBrl || "0", rate, note };
+    try {
+      const res = editing ? await portfolio.update(editing.id, input) : await portfolio.add(input);
+      onsaved(res);
+    } catch (err) {
+      const ae = toAppError(err);
+      if (ae.field) errors = { [ae.field]: ae.message };
+      else general = ae.message;
+    } finally {
+      busy = false;
+    }
+  }
+</script>
+
+<Modal title={editing ? "Editar aporte" : "Novo aporte"} {onclose}>
+  <form id="tx-form" class="flex flex-col gap-4" onsubmit={submit}>
+    <div class="grid grid-cols-2 gap-4">
+      <Field label="Data da compra" id="tx-date" error={errors.date}>
+        <input id="tx-date" type="date" class={inputClass} bind:value={date} max={today} min="2009-01-03" required aria-invalid={!!errors.date} />
+      </Field>
+      <Field label="Valor pago (R$)" id="tx-paid" error={errors.paidBrl} hint="Use 0 se recebeu de graça.">
+        <input id="tx-paid" class={inputClass} inputmode="decimal" placeholder="0,00" bind:value={paidBrl} aria-invalid={!!errors.paidBrl} autocomplete="off" />
+      </Field>
+    </div>
+
+    <Field label="Quantidade" id="tx-amount" error={errors.amount ?? errors.unit}>
+      <div class="flex gap-2">
+        <!-- svelte-ignore a11y_autofocus -->
+        <input
+          id="tx-amount"
+          class="{inputClass} tabular"
+          inputmode="decimal"
+          placeholder={unit === "btc" ? "0,00100000" : "100000"}
+          bind:value={amount}
+          required
+          autofocus
+          aria-invalid={!!errors.amount}
+          autocomplete="off"
+        />
+        <div class="flex shrink-0 rounded-lg border border-border bg-bg p-0.5 text-sm" role="radiogroup" aria-label="Unidade">
+          {#each [["btc", "BTC"], ["sats", "sats"]] as [val, lbl] (val)}
+            <button
+              type="button"
+              role="radio"
+              aria-checked={unit === val}
+              class="rounded-md px-3 transition-colors {unit === val ? 'bg-btc text-black font-semibold' : 'text-muted hover:text-text'}"
+              onclick={() => (unit = val as "btc" | "sats")}>{lbl}</button
+            >
+          {/each}
+        </div>
+      </div>
+    </Field>
+
+    <Field label="Nota (opcional)" id="tx-note" error={errors.note}>
+      <input id="tx-note" class={inputClass} maxlength="280" placeholder="Ex.: DCA mensal, cashback…" bind:value={note} autocomplete="off" />
+    </Field>
+
+    <div class="rounded-xl border border-border">
+      <button type="button" class="flex w-full items-center justify-between px-4 py-2.5 text-sm text-muted hover:text-text" onclick={() => (showAdvanced = !showAdvanced)}>
+        <span>Cotação USD/BRL do dia</span>
+        <svg class="size-4 transition-transform" class:rotate-180={showAdvanced} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6" /></svg>
+      </button>
+      {#if showAdvanced}
+        <div class="border-t border-border px-4 pt-3 pb-4">
+          <Field
+            label="R$ por US$ 1 (opcional)"
+            id="tx-rate"
+            error={errors.rate}
+            hint={oldDay
+              ? "Compras com mais de 1 ano não têm cotação automática no plano gratuito. Informe-a para ver valores em dólar."
+              : "Deixe vazio para buscar automaticamente na CoinGecko."}
+          >
+            <input id="tx-rate" class={inputClass} inputmode="decimal" placeholder="5,4321" bind:value={rate} aria-invalid={!!errors.rate} autocomplete="off" />
+          </Field>
+        </div>
+      {/if}
+    </div>
+
+    {#if general}<p class="text-sm text-loss">{general}</p>{/if}
+  </form>
+
+  {#snippet footer()}
+    <Button variant="ghost" onclick={onclose}>Cancelar</Button>
+    <Button variant="primary" type="submit" form="tx-form" loading={busy}>{editing ? "Salvar" : "Adicionar aporte"}</Button>
+  {/snippet}
+</Modal>
