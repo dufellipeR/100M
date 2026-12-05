@@ -4,6 +4,7 @@ package app
 
 import (
 	"io/fs"
+	"os"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 
@@ -61,7 +62,8 @@ type App struct {
 
 // New builds the application with all modules wired.
 func New(assets fs.FS) (*App, error) {
-	v, err := vault.New(vault.Options{})
+	// TWENTYONEM_VAULT overrides the vault location (development/testing).
+	v, err := vault.New(vault.Options{Path: os.Getenv("TWENTYONEM_VAULT")})
 	if err != nil {
 		return nil, err
 	}

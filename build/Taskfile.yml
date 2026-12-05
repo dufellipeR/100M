@@ -199,7 +199,9 @@ tasks:
     generates:
       - "windows/icon.ico"
     cmds:
-      - wails3 generate icons -input appicon.png -windowsfilename windows/icon.ico
+      # the generator always writes a macOS bundle too; macOS is not a target, so it goes to the ignored .task dir
+      - mkdir -p ../.task
+      - wails3 generate icons -input appicon.png -windowsfilename windows/icon.ico -macfilename ../.task/icons.icns
 
   dev:frontend:
     summary: Runs the frontend in development mode
