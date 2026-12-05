@@ -130,7 +130,7 @@
   {#if ready && portfolio.summary && settings.value}
     <main class="mx-auto grid w-full max-w-[1520px] grid-cols-1 gap-4 p-6 xl:grid-cols-[minmax(440px,500px)_1fr]">
       <div class="xl:row-span-2">
-        <ProgressPanel bind:this={progressPanel} summary={portfolio.summary} view={settings.value.progressView as "liquid" | "mosaic"} onviewchange={setView} />
+        <ProgressPanel bind:this={progressPanel} summary={portfolio.summary} timeline={portfolio.timeline} view={settings.value.progressView as "liquid" | "mosaic"} onviewchange={setView} />
       </div>
       <StatsGrid summary={portfolio.summary} />
       <AccumulationChart timeline={portfolio.timeline} goalSats={portfolio.summary.goalSats} milestones={(portfolio.summary.milestones ?? []).map((m) => m.percent)} />

@@ -8,9 +8,13 @@
   import TxForm from "$features/portfolio/TxForm.svelte";
   import CreateVault from "$features/vault/CreateVault.svelte";
   const params = new URLSearchParams(location.search);
+  // ?autotoggle=1 clicks the other view after load to exercise the replay
+  if (params.get("autotoggle")) {
+    setTimeout(() => (document.querySelector('[role="radio"][aria-checked="false"]') as HTMLElement | null)?.click(), 1600);
+  }
   import Button from "$shared/ui/Button.svelte";
 
-  const view = (new URLSearchParams(location.search).get("view") ?? "liquid") as "liquid" | "mosaic";
+  let currentView = $state((new URLSearchParams(location.search).get("view") ?? "liquid") as "liquid" | "mosaic");
   const ms = [1, 10, 25, 50, 75, 100];
   const summary: Summary = {
     txCount: 2, totalSats: 62_551_300, goalSats: 100_000_000, progressPpm: 625_513,
@@ -38,7 +42,7 @@
     <Button variant="primary">Aporte</Button>
   </header>
   <main class="mx-auto grid w-full max-w-[1520px] grid-cols-1 gap-4 p-6 xl:grid-cols-[minmax(440px,500px)_1fr]">
-    <div class="xl:row-span-2"><ProgressPanel {summary} {view} onviewchange={() => {}} /></div>
+    <div class="xl:row-span-2"><ProgressPanel {summary} {timeline} view={currentView} onviewchange={(v) => (currentView = v)} /></div>
     <StatsGrid {summary} />
     <AccumulationChart {timeline} goalSats={summary.goalSats} milestones={ms} />
     <div class="xl:col-span-2"><TxList {txs} onedit={() => {}} ondelete={() => {}} /></div>

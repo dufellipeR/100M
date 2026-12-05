@@ -47,8 +47,9 @@ App desktop pessoal (Linux + Windows) para **acompanhar e motivar a jornada até
   - **Marcos** na lateral, relativos à meta: 1 %, 10 %, 25 %, 50 %, 75 % e 100 %. Os marcos já atingidos ficam acesos.
   - **Celebração:** uma animação curta quando um aporte faz o progresso cruzar um marco. Cada marco celebra **uma única vez**.
   - **Alternância para o modo Mosaico:** a moeda vira uma grade de 100×100 células, e cada célula vale meta/10.000. As células acesas representam o acumulado.
-- **RF-03.4** Quando o usuário pede movimento reduzido (`prefers-reduced-motion`), as animações são desativadas.
+- **RF-03.4** Quando o usuário pede movimento reduzido (`prefers-reduced-motion`), as animações são desativadas (inclusive o replay).
 - **RF-03.5** Se o acumulado passar da meta, o visual fica cheio e mostra o excedente (ex.: `112 %`).
+- **RF-03.6** **Replay da evolução:** ao alternar entre Líquido e Mosaico, a moeda volta a zero e refaz o preenchimento aporte por aporte, em ordem de data, mostrando a data e o valor de cada um. O replay é mais lento que o preenchimento inicial: cerca de 3 s no total, entre 0,35 s e 0,9 s por dia com aporte. Alternar de novo no meio reinicia o replay.
 
 ### RF-04 Painel de números
 - **RF-04.1** **BTC acumulado** (BTC e sats).

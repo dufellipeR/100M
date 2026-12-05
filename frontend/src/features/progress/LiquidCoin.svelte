@@ -1,23 +1,18 @@
 <script lang="ts">
-  import { Tween } from "svelte/motion";
-  import { cubicOut } from "svelte/easing";
   import { tokens } from "$shared/ui/tokens";
   import { GLYPH_BARS, GLYPH_MAIN, GLYPH_ROTATION, GLYPH_STROKE_BARS, GLYPH_STROKE_MAIN } from "$shared/ui/glyph";
 
-  // progress: 0..1+ (values above 1 render as full)
+  // progress: 0..1+ (values above 1 render as full). Pure renderer: the
+  // animation (initial fill, replay) is driven by ProgressPanel.
   let { progress, size = 300, reducedMotion = false }: { progress: number; size?: number; reducedMotion?: boolean } = $props();
 
   const uid = Math.random().toString(36).slice(2, 8);
   const p = $derived(Math.min(Math.max(progress, 0), 1));
-  const level = new Tween(0, { duration: 1400, easing: cubicOut });
-  $effect(() => {
-    level.set(p, { duration: reducedMotion ? 0 : 1400 });
-  });
 
   // Coin spans y 12..228, so the liquid level maps linearly onto that range
   // (the milestone ruler uses the same mapping).
   const waveY = $derived.by(() => {
-    const l = level.current;
+    const l = p;
     if (l >= 0.999) return -12; // fully covered, waves above the rim
     const y = 228 - l * 216;
     return l > 0 && y > 222 ? 222 : y; // keep a visible sliver for any p > 0
@@ -77,7 +72,7 @@
   </g>
 
   <!-- liquid surface highlight -->
-  {#if level.current > 0 && level.current < 0.999}
+  {#if p > 0 && p < 0.999}
     <g clip-path="url(#coin-{uid})">
       <path d={wave(waveY)} fill="none" stroke={tokens.btcLight} stroke-width="2.5" opacity="0.75">
         {#if !reducedMotion}<animateTransform attributeName="transform" type="translate" from="0 0" to="-240 0" dur="4.5s" repeatCount="indefinite" />{/if}
