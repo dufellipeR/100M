@@ -29,7 +29,7 @@
 
 ## 2. Monolito modular: regras
 
-1. Cada módulo é **um pacote Go** em `internal/modules/<nome>/`. A API pública são os identificadores exportados (serviço, DTOs, erros), e o resto fica não exportado. Subpacotes `internal/` próprios do módulo (ex.: `pricing/internal/coingecko`) só entram quando há um adaptador a isolar.
+1. Cada módulo é **um pacote Go** em `internal/modules/<nome>/`. A API pública são os identificadores exportados (serviço, DTOs, erros), e o resto fica não exportado. Subpacotes `internal/` próprios do módulo só entram quando há algo a isolar; adaptadores (ex.: `pricing/coingecko`) ficam em subpacotes comuns, porque o `internal/app` precisa importá-los.
 2. **Módulos não importam a implementação uns dos outros.** Dependências entre módulos passam por interfaces declaradas **no módulo consumidor** (ports), e o `internal/app` liga tudo.
 3. **Persistência:** só o módulo `vault` lê e grava em disco. Os outros módulos são donos de uma **seção** do payload e a recebem e devolvem pelo port `Store`:
    ```go
@@ -63,7 +63,7 @@
 │   │   ├── vault/
 │   │   ├── portfolio/
 │   │   ├── pricing/
-│   │   │   └── internal/coingecko/
+│   │   │   └── coingecko/
 │   │   └── settings/
 │   ├── platform/{crypto,atomicfile,httpx,clock}/
 │   └── shared/money/
@@ -180,7 +180,7 @@ type Provider interface {
     HistoricalUSDBRL(ctx, date) (Rate, error)
 }
 ```
-O adaptador CoinGecko fica em `pricing/internal/coingecko`. Um segundo provider pode entrar depois sem mudar o resto.
+O adaptador CoinGecko fica em `pricing/coingecko` (importado só pelo `internal/app`, que faz a composição). Um segundo provider pode entrar depois sem mudar o resto.
 
 ### 7.2 Endpoints
 - **Spot:** `GET /api/v3/simple/price?ids=bitcoin&vs_currencies=brl,usd`
