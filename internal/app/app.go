@@ -18,7 +18,7 @@ import (
 )
 
 // Version is the app version (overridable with -ldflags "-X").
-var Version = "0.1.0"
+var Version = "0.2.0"
 
 // LinuxAppID is the GTK application id / Wayland app_id.
 const LinuxAppID = "app.twentyonem"
