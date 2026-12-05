@@ -29,7 +29,7 @@
 
 ## 2. Monolito modular: regras
 
-1. Cada módulo fica em `internal/modules/<nome>/` e expõe **apenas** o arquivo `api.go`, com a interface pública (`Service`), os DTOs e os erros. A implementação fica em subpacotes `internal/` próprios do módulo (o Go impede o import de fora).
+1. Cada módulo é **um pacote Go** em `internal/modules/<nome>/`. A API pública são os identificadores exportados (serviço, DTOs, erros), e o resto fica não exportado. Subpacotes `internal/` próprios do módulo (ex.: `pricing/internal/coingecko`) só entram quando há um adaptador a isolar.
 2. **Módulos não importam a implementação uns dos outros.** Dependências entre módulos passam por interfaces declaradas **no módulo consumidor** (ports), e o `internal/app` liga tudo.
 3. **Persistência:** só o módulo `vault` lê e grava em disco. Os outros módulos são donos de uma **seção** do payload e a recebem e devolvem pelo port `Store`:
    ```go
@@ -39,7 +39,7 @@
        Save(ctx, portfolio.State) error
    }
    ```
-   Cada seção é serializada pelo próprio módulo (JSON `RawMessage`). Assim, trocar o formato de uma seção não mexe nas outras.
+   Na prática, o vault oferece `vault.NewSection[T](v, "portfolio")`, um handle tipado com `Load() (T, error)` / `Save(T) error` que satisfaz o port de cada módulo. Cada seção é guardada como JSON `RawMessage` independente. Assim, trocar o formato de uma seção não mexe nas outras.
 4. **Camada Wails fina:** os services expostos ao frontend ficam em `internal/app/bindings/`. Eles só traduzem DTO ↔ módulo e não têm regra de negócio.
 5. **Frontend espelha os módulos:** `src/features/<modulo>/` (componentes, store e api). Uma feature não importa outra feature, só `shared/`.
 
@@ -93,6 +93,7 @@ type Rate  int64   // cotação USD/BRL × 1_000_000 (6 casas)
 ```jsonc
 {
   "schema_version": 1,
+  "sections": {
   "portfolio": {
     "transactions": [{
       "id": "uuidv7",
@@ -117,6 +118,7 @@ type Rate  int64   // cotação USD/BRL × 1_000_000 (6 casas)
       "fetched_at": "RFC3339"
     },
     "last_attempt": { "at": "RFC3339", "ok": false, "error_kind": "rate_limited" }
+  }
   }
 }
 ```
