@@ -1,0 +1,29 @@
+@import "tailwindcss";
+
+@theme {
+  --color-bg: #0b0b0f;
+  --color-surface: #15151c;
+  --color-surface-2: #1d1d26;
+  --color-border: #2a2a36;
+  --color-btc: #f7931a;
+  --color-btc-dim: #8a5410;
+  --color-gain: #22c55e;
+  --color-loss: #ef4444;
+  --color-warn: #eab308;
+  --color-text: #e5e7eb;
+  --color-muted: #9ca3af;
+  --font-sans: ui-sans-serif, system-ui, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: ui-monospace, "SFMono-Regular", "Cascadia Mono", Menlo, Consolas, monospace;
+}
+
+html,
+body {
+  @apply bg-bg text-text font-sans antialiased;
+  color-scheme: dark;
+  margin: 0;
+  min-height: 100vh;
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}

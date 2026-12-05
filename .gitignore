@@ -20,3 +20,5 @@ frontend/bindings/
 .vscode/
 .DS_Store
 *.swp
+.task
+.wails
