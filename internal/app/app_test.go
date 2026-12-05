@@ -43,7 +43,7 @@ func TestWiredFlow(t *testing.T) {
 		t.Fatalf("refresh: %+v", st)
 	}
 	day := time.Now().AddDate(0, -1, 0).Format("2006-01-02")
-	res, err := m.Portfolio.Add(ctx, portfolio.TxInput{Date: day, Amount: "0.1", PaidBRL: "50.000,00"})
+	res, err := m.Portfolio.Add(ctx, portfolio.TxInput{Date: day, Amount: "0.1", PriceBRL: "500.000,00"})
 	if err != nil {
 		t.Fatal(err)
 	}

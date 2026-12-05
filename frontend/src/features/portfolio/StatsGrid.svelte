@@ -15,7 +15,8 @@
   const noPrice = $derived(!s.hasPrice ? "Atualize a cotação para ver valores." : undefined);
 </script>
 
-<div class="grid grid-cols-3 gap-3">
+<!-- 3 cards on top, 2 wider below -->
+<div class="grid grid-cols-6 gap-3 [&>*:nth-child(-n+3)]:col-span-2 [&>*:nth-child(n+4)]:col-span-3">
   <StatCard label="Acumulado" value="{formatBTC(s.totalSats)} BTC" sub="{formatSats(s.totalSats)} sats" tone="btc" />
 
   <StatCard label="Valor atual" value={formatBRL(s.valueBrl)} sub={formatUSD(s.valueUsd)} note={noPrice} />
@@ -35,15 +36,4 @@
   </StatCard>
 
   <StatCard label="Total investido" value={formatBRL(s.costBrl)} sub={formatUSD(s.costUsd)} note={usdNote} />
-
-  <StatCard
-    label="Falta para a meta"
-    value={s.remainingSats > 0 ? `${formatBTC(s.remainingSats)} BTC` : "Meta atingida! 🎉"}
-    sub={s.remainingSats > 0 ? `${formatSats(s.remainingSats)} sats` : undefined}
-    tone={s.remainingSats > 0 ? "default" : "btc"}
-  >
-    {#if s.remainingSats > 0 && s.remainingCostBrl != null}
-      <span class="tabular mt-1 text-xs text-muted/80">≈ {formatBRL(s.remainingCostBrl)} no preço atual</span>
-    {/if}
-  </StatCard>
 </div>

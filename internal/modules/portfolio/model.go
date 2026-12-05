@@ -24,13 +24,16 @@ type Transaction struct {
 	ID         string      `json:"id"`
 	Date       string      `json:"date"`
 	Sats       money.Sats  `json:"sats"`
-	PaidBRL    money.Cents `json:"paid_brl"`
+	PriceBRL   money.Cents `json:"price_brl"`    // BRL cents per 1 BTC at purchase; 0 = free
 	USDBRLRate *money.Rate `json:"usd_brl_rate"` // nil → USD value pending
 	RateSource string      `json:"rate_source"`
 	Note       string      `json:"note"`
 	CreatedAt  time.Time   `json:"created_at"`
 	UpdatedAt  time.Time   `json:"updated_at"`
 }
+
+// Paid is what the contribution cost in BRL: amount × purchase price.
+func (t Transaction) Paid() money.Cents { return money.ValueOf(t.Sats, t.PriceBRL) }
 
 // State is the portfolio section persisted in the vault.
 type State struct {
@@ -41,12 +44,12 @@ type State struct {
 // TxInput is what the user types in the contribution form. Amounts are
 // strings so parsing (pt-BR aware, exact) happens in Go.
 type TxInput struct {
-	Date    string `json:"date"`    // YYYY-MM-DD
-	Amount  string `json:"amount"`  // in Unit
-	Unit    string `json:"unit"`    // "btc" | "sats"
-	PaidBRL string `json:"paidBrl"` // "0" allowed
-	Rate    string `json:"rate"`    // optional manual BRL per USD; "" → fetch
-	Note    string `json:"note"`
+	Date     string `json:"date"`     // YYYY-MM-DD
+	Amount   string `json:"amount"`   // in Unit
+	Unit     string `json:"unit"`     // "btc" | "sats"
+	PriceBRL string `json:"priceBrl"` // BTC price in BRL at purchase; "0" = free
+	Rate     string `json:"rate"`     // optional manual BRL per USD; "" → fetch
+	Note     string `json:"note"`
 }
 
 // Quote is the latest market price, as provided by the pricing module.
@@ -93,7 +96,6 @@ type Summary struct {
 	TxCount          int         `json:"txCount"`
 	TotalSats        money.Sats  `json:"totalSats"`
 	GoalSats         money.Sats  `json:"goalSats"`
-	RemainingSats    money.Sats  `json:"remainingSats"`
 	ProgressPPM      int64       `json:"progressPpm"` // 1_000_000 = 100 %
 	Milestones       []Milestone `json:"milestones"`
 	PendingRateCount int         `json:"pendingRateCount"`
@@ -108,13 +110,12 @@ type Summary struct {
 	PriceBRL *money.Cents `json:"priceBrl"`
 	PriceUSD *money.Cents `json:"priceUsd"`
 
-	ValueBRL         *money.Cents `json:"valueBrl"`
-	ValueUSD         *money.Cents `json:"valueUsd"`
-	PnLBRL           *money.Cents `json:"pnlBrl"`
-	PnLBRLPPM        *int64       `json:"pnlBrlPpm"`
-	PnLUSD           *money.Cents `json:"pnlUsd"`
-	PnLUSDPPM        *int64       `json:"pnlUsdPpm"`
-	RemainingCostBRL *money.Cents `json:"remainingCostBrl"`
+	ValueBRL  *money.Cents `json:"valueBrl"`
+	ValueUSD  *money.Cents `json:"valueUsd"`
+	PnLBRL    *money.Cents `json:"pnlBrl"`
+	PnLBRLPPM *int64       `json:"pnlBrlPpm"`
+	PnLUSD    *money.Cents `json:"pnlUsd"`
+	PnLUSDPPM *int64       `json:"pnlUsdPpm"`
 }
 
 // Point is one day of the accumulation timeline.

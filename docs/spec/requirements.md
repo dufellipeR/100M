@@ -13,7 +13,8 @@ App desktop pessoal (Linux + Windows) para **acompanhar e motivar a jornada até
 | **sats** | 1 BTC = 100.000.000 sats. É a unidade interna de quantidade. |
 | **Meta** | Quantidade alvo em sats. Padrão: 100.000.000 (1 BTC). |
 | **Aporte** | Uma transação de entrada: compra ou recebimento a custo zero. |
-| **Custo total** | Soma, em BRL, de tudo o que foi pago nos aportes. |
+| **Preço de compra** | Cotação de 1 BTC em BRL no momento do aporte, informada pelo usuário. |
+| **Custo total** | Soma, em BRL, do custo de cada aporte (quantidade × preço de compra). |
 | **Preço médio** | Custo total ÷ BTC acumulado. |
 | **Vault** | Arquivo único, criptografado, com todos os dados do usuário. |
 | **Snapshot de preço** | Último preço BTC/BRL e BTC/USD obtido no refresh, com data e hora. |
@@ -31,8 +32,8 @@ App desktop pessoal (Linux + Windows) para **acompanhar e motivar a jornada até
 - **RF-01.8** Nenhum dado do usuário é gravado em disco sem criptografia: nem logs, nem cache, nem config.
 
 ### RF-02 Transações (aportes)
-- **RF-02.1** Criar um aporte com: **data da compra**, **quantidade** (em BTC ou sats, com alternância), **valor pago em BRL** (pode ser 0, já incluindo eventuais taxas) e **nota** (opcional).
-- **RF-02.2** Aportes com valor pago 0 são aceitos (sats recebidos de graça, trabalho, cashback…).
+- **RF-02.1** Criar um aporte com: **data da compra**, **quantidade** (em BTC ou sats, com alternância), **preço do BTC em BRL no momento da compra** (pode ser 0) e **nota** (opcional). O valor pago não é digitado: o app calcula quantidade × preço de compra.
+- **RF-02.2** Aportes com preço de compra 0 são aceitos (sats recebidos de graça, trabalho, cashback…).
 - **RF-02.3** A quantidade deve ser > 0 e ter no máximo 8 casas decimais em BTC. O valor em BRL deve ser ≥ 0, com 2 casas.
 - **RF-02.4** O valor em USD do aporte usa a **cotação USD/BRL do dia da compra**. Ao salvar, o app tenta buscar essa cotação. Se a busca falhar, ou se a data estiver fora do alcance da API, o usuário pode digitar a cotação manualmente ou deixar pendente. O USD daquele aporte aparece como "—" e é sinalizado.
 - **RF-02.5** Listar, editar e excluir aportes (excluir pede confirmação).
@@ -55,7 +56,6 @@ App desktop pessoal (Linux + Windows) para **acompanhar e motivar a jornada até
 - **RF-04.3** **Custo total** em BRL (e em USD, quando todas as cotações históricas existem).
 - **RF-04.4** **Preço médio** em BRL (e USD).
 - **RF-04.5** **Ganho/perda não realizado:** valor atual − custo total, em valor absoluto e em %, nas duas moedas. Verde para ganho, vermelho para perda.
-- **RF-04.6** **Quanto falta para a meta:** em sats/BTC e o custo estimado em BRL pelo preço atual.
 
 ### RF-05 Gráfico
 - **RF-05.1** Gráfico de **evolução do BTC acumulado no tempo** (linha em degraus, data × BTC), feito com Apache ECharts.

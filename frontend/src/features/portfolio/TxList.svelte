@@ -9,11 +9,12 @@
   }
   let { txs, onedit, ondelete }: Props = $props();
 
-  function pricePerBTC(t: Transaction) {
-    return t.sats > 0 && t.paid_brl > 0 ? Math.round((t.paid_brl * 100_000_000) / t.sats) : null;
+  // same rounding as the Go side (Transaction.Paid)
+  function paid(t: Transaction) {
+    return Math.round((t.sats * t.price_brl) / 100_000_000);
   }
   function usdPaid(t: Transaction) {
-    return t.usd_brl_rate ? Math.round((t.paid_brl * 1_000_000) / t.usd_brl_rate) : null;
+    return t.usd_brl_rate ? Math.round((paid(t) * 1_000_000) / t.usd_brl_rate) : null;
   }
 </script>
 
@@ -33,8 +34,8 @@
           <tr class="[&>th]:px-4 [&>th]:py-2.5 [&>th]:font-medium">
             <th class="text-left">Data</th>
             <th class="text-right">Quantidade</th>
+            <th class="text-right">Preço do BTC</th>
             <th class="text-right">Pago</th>
-            <th class="text-right">Preço / BTC</th>
             <th class="text-right">Em dólar</th>
             <th class="text-left">Nota</th>
             <th class="w-20"></th>
@@ -42,7 +43,7 @@
         </thead>
         <tbody class="tabular">
           {#each txs as t (t.id)}
-            {@const ppb = pricePerBTC(t)}
+            {@const free = t.price_brl === 0}
             {@const usd = usdPaid(t)}
             <tr class="group border-t border-border/60 hover:bg-surface-2/60 [&>td]:px-4 [&>td]:py-2.5">
               <td class="whitespace-nowrap">{formatDate(t.date)}</td>
@@ -50,12 +51,12 @@
                 <span class="text-btc">{formatBTC(t.sats)}</span>
                 <span class="block text-xs text-muted">{formatSats(t.sats)} sats</span>
               </td>
+              <td class="text-right whitespace-nowrap text-muted">{free ? "—" : formatBRL(t.price_brl)}</td>
               <td class="text-right whitespace-nowrap">
-                {#if t.paid_brl === 0}<span class="rounded-full bg-gain/15 px-2 py-0.5 text-xs text-gain">grátis</span>{:else}{formatBRL(t.paid_brl)}{/if}
+                {#if free}<span class="rounded-full bg-gain/15 px-2 py-0.5 text-xs text-gain">grátis</span>{:else}{formatBRL(paid(t))}{/if}
               </td>
-              <td class="text-right whitespace-nowrap text-muted">{ppb != null ? formatBRL(ppb) : "—"}</td>
               <td class="text-right whitespace-nowrap">
-                {#if t.paid_brl === 0}
+                {#if free}
                   <span class="text-muted">—</span>
                 {:else if usd != null}
                   {formatUSD(usd)}

@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { ChangeResult, Transaction, TxInput } from "$bindings/modules/portfolio";
   import { toAppError } from "$shared/api/errors";
-  import { centsToInput, rateToInput, satsToInput, todayISO } from "$shared/format/format";
+  import { centsToInput, formatBRL, formatBTC, parseAmountInput, parseBRLInput, rateToInput, satsToInput, todayISO } from "$shared/format/format";
   import Button from "$shared/ui/Button.svelte";
   import Field from "$shared/ui/Field.svelte";
   import Modal from "$shared/ui/Modal.svelte";
@@ -24,16 +24,16 @@
       date: t?.date ?? today,
       unit: (t ? "btc" : defaultUnit) as "btc" | "sats",
       amount: t ? satsToInput(t.sats) : "",
-      paidBrl: t ? centsToInput(t.paid_brl) : "",
+      priceBrl: t ? centsToInput(t.price_brl) : "",
       rate: t?.rate_source === "manual" && t.usd_brl_rate != null ? rateToInput(t.usd_brl_rate) : "",
       note: t?.note ?? "",
-      pendingRate: t != null && t.usd_brl_rate == null && t.paid_brl > 0,
+      pendingRate: t != null && t.usd_brl_rate == null && t.price_brl > 0,
     };
   })();
   let date = $state(init.date);
   let unit = $state(init.unit);
   let amount = $state(init.amount);
-  let paidBrl = $state(init.paidBrl);
+  let priceBrl = $state(init.priceBrl);
   let rate = $state(init.rate);
   let note = $state(init.note);
   let showAdvanced = $state(init.rate !== "" || init.pendingRate);
@@ -44,12 +44,20 @@
 
   const oldDay = $derived(Date.parse(today) - Date.parse(date) > 364 * 86_400_000);
 
+  // live preview of what this contribution cost: amount × purchase price
+  const preview = $derived.by(() => {
+    const sats = parseAmountInput(amount, unit);
+    const price = parseBRLInput(priceBrl || "0");
+    if (sats == null || sats <= 0 || price == null) return null;
+    return { sats, paid: Math.round((sats * price) / 100_000_000), free: price === 0 };
+  });
+
   async function submit(e: SubmitEvent) {
     e.preventDefault();
     busy = true;
     errors = {};
     general = "";
-    const input: TxInput = { date, amount, unit, paidBrl: paidBrl || "0", rate, note };
+    const input: TxInput = { date, amount, unit, priceBrl: priceBrl || "0", rate, note };
     try {
       const res = editing ? await portfolio.update(editing.id, input) : await portfolio.add(input);
       onsaved(res);
@@ -69,8 +77,8 @@
       <Field label="Data da compra" id="tx-date" error={errors.date}>
         <input id="tx-date" type="date" class={inputClass} bind:value={date} max={today} min="2009-01-03" required aria-invalid={!!errors.date} />
       </Field>
-      <Field label="Valor pago (R$)" id="tx-paid" error={errors.paidBrl} hint="Use 0 se recebeu de graça.">
-        <input id="tx-paid" class={inputClass} inputmode="decimal" placeholder="0,00" bind:value={paidBrl} aria-invalid={!!errors.paidBrl} autocomplete="off" />
+      <Field label="Preço do BTC na compra (R$)" id="tx-price" error={errors.priceBrl} hint="Cotação de 1 BTC quando você comprou. Use 0 se recebeu de graça.">
+        <input id="tx-price" class="{inputClass} tabular" inputmode="decimal" placeholder="Ex.: 612.345,67" bind:value={priceBrl} aria-invalid={!!errors.priceBrl} autocomplete="off" />
       </Field>
     </div>
 
@@ -101,6 +109,17 @@
         </div>
       </div>
     </Field>
+
+    {#if preview}
+      <div class="tabular flex items-center justify-between rounded-xl border border-btc/25 bg-btc/5 px-4 py-3 text-sm">
+        <span class="text-muted">{formatBTC(preview.sats)} BTC</span>
+        {#if preview.free}
+          <span class="font-medium text-gain">Recebido de graça</span>
+        {:else}
+          <span>Você pagou <strong class="text-btc">≈ {formatBRL(preview.paid)}</strong></span>
+        {/if}
+      </div>
+    {/if}
 
     <Field label="Nota (opcional)" id="tx-note" error={errors.note}>
       <input id="tx-note" class={inputClass} maxlength="280" placeholder="Ex.: DCA mensal, cashback…" bind:value={note} autocomplete="off" />

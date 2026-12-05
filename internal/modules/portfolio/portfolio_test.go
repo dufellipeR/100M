@@ -58,14 +58,14 @@ func TestAddValidation(t *testing.T) {
 		in    TxInput
 		field string
 	}{
-		{TxInput{Date: "2026-13-01", Amount: "0.1", PaidBRL: "1"}, "date"},
-		{TxInput{Date: "2026-12-06", Amount: "0.1", PaidBRL: "1"}, "date"},
-		{TxInput{Date: "2008-12-31", Amount: "0.1", PaidBRL: "1"}, "date"},
-		{TxInput{Date: "2026-01-01", Amount: "0", PaidBRL: "1"}, "amount"},
-		{TxInput{Date: "2026-01-01", Amount: "0.000000001", PaidBRL: "1"}, "amount"},
+		{TxInput{Date: "2026-13-01", Amount: "0.1", PriceBRL: "400.000"}, "date"},
+		{TxInput{Date: "2026-12-06", Amount: "0.1", PriceBRL: "400.000"}, "date"},
+		{TxInput{Date: "2008-12-31", Amount: "0.1", PriceBRL: "400.000"}, "date"},
+		{TxInput{Date: "2026-01-01", Amount: "0", PriceBRL: "400.000"}, "amount"},
+		{TxInput{Date: "2026-01-01", Amount: "0.000000001", PriceBRL: "400.000"}, "amount"},
 		{TxInput{Date: "2026-01-01", Amount: "10", Unit: "eth"}, "unit"},
-		{TxInput{Date: "2026-01-01", Amount: "0.1", PaidBRL: "-5"}, "paidBrl"},
-		{TxInput{Date: "2026-01-01", Amount: "0.1", PaidBRL: "1", Rate: "abc"}, "rate"},
+		{TxInput{Date: "2026-01-01", Amount: "0.1", PriceBRL: "-5"}, "priceBrl"},
+		{TxInput{Date: "2026-01-01", Amount: "0.1", PriceBRL: "400.000", Rate: "abc"}, "rate"},
 	}
 	for _, c := range cases {
 		_, err := s.Add(ctx, c.in)
@@ -78,12 +78,12 @@ func TestAddValidation(t *testing.T) {
 
 func TestAddResolvesRate(t *testing.T) {
 	s, _, fx, _, _ := setup()
-	res, err := s.Add(ctx, TxInput{Date: "2025-03-14", Amount: "0.01", PaidBRL: "5.000,00"})
+	res, err := s.Add(ctx, TxInput{Date: "2025-03-14", Amount: "0.01", PriceBRL: "500.000,00"})
 	if err != nil {
 		t.Fatal(err)
 	}
 	tx := res.Transaction
-	if tx.Sats != 1_000_000 || tx.PaidBRL != 500_000 || tx.ID == "" {
+	if tx.Sats != 1_000_000 || tx.PriceBRL != 50_000_000 || tx.Paid() != 500_000 || tx.ID == "" {
 		t.Fatalf("bad tx %+v", tx)
 	}
 	if tx.USDBRLRate == nil || *tx.USDBRLRate != 5_000_000 || tx.RateSource != RateSourceCoinGecko {
@@ -103,7 +103,7 @@ func TestAddResolvesRate(t *testing.T) {
 
 func TestAddManualRateAndPending(t *testing.T) {
 	s, _, fx, _, _ := setup()
-	res, err := s.Add(ctx, TxInput{Date: "2020-01-01", Amount: "1000", Unit: "sats", PaidBRL: "10", Rate: "4,02"})
+	res, err := s.Add(ctx, TxInput{Date: "2020-01-01", Amount: "1000", Unit: "sats", PriceBRL: "1.000.000", Rate: "4,02"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -112,7 +112,7 @@ func TestAddManualRateAndPending(t *testing.T) {
 	}
 
 	fx.err = errors.New("fora do alcance")
-	res, err = s.Add(ctx, TxInput{Date: "2019-01-01", Amount: "1000", Unit: "sats", PaidBRL: "10"})
+	res, err = s.Add(ctx, TxInput{Date: "2019-01-01", Amount: "1000", Unit: "sats", PriceBRL: "1.000.000"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -125,7 +125,7 @@ func TestAddManualRateAndPending(t *testing.T) {
 
 	// free sats never need a rate
 	fx.days = nil
-	res, _ = s.Add(ctx, TxInput{Date: "2024-01-01", Amount: "500", Unit: "sats", PaidBRL: "0"})
+	res, _ = s.Add(ctx, TxInput{Date: "2024-01-01", Amount: "500", Unit: "sats", PriceBRL: "0"})
 	if len(fx.days) != 0 || res.RateWarning != "" {
 		t.Fatal("free sats should not fetch a rate")
 	}
@@ -133,17 +133,17 @@ func TestAddManualRateAndPending(t *testing.T) {
 
 func TestMilestonesCelebrateOnce(t *testing.T) {
 	s, st, _, g, _ := setup()
-	r1, _ := s.Add(ctx, TxInput{Date: "2026-01-01", Amount: "0.3", PaidBRL: "0"})
+	r1, _ := s.Add(ctx, TxInput{Date: "2026-01-01", Amount: "0.3", PriceBRL: "0"})
 	if !slices.Equal(r1.NewMilestones, []int{1, 10, 25}) {
 		t.Fatalf("got %v", r1.NewMilestones)
 	}
-	r2, _ := s.Add(ctx, TxInput{Date: "2026-01-02", Amount: "0.001", PaidBRL: "0"})
+	r2, _ := s.Add(ctx, TxInput{Date: "2026-01-02", Amount: "0.001", PriceBRL: "0"})
 	if len(r2.NewMilestones) != 0 {
 		t.Fatalf("re-celebrated: %v", r2.NewMilestones)
 	}
 	// deleting and re-adding does not celebrate again
 	_, _ = s.Delete(r1.Transaction.ID)
-	r3, _ := s.Add(ctx, TxInput{Date: "2026-01-03", Amount: "0.3", PaidBRL: "0"})
+	r3, _ := s.Add(ctx, TxInput{Date: "2026-01-03", Amount: "0.3", PriceBRL: "0"})
 	if len(r3.NewMilestones) != 0 {
 		t.Fatalf("re-celebrated after delete: %v", r3.NewMilestones)
 	}
@@ -155,7 +155,7 @@ func TestMilestonesCelebrateOnce(t *testing.T) {
 	if !slices.Equal(st.st.CelebratedMilestones, []int{1, 10, 25, 50, 75}) {
 		t.Fatalf("got %v", st.st.CelebratedMilestones)
 	}
-	r4, _ := s.Add(ctx, TxInput{Date: "2026-01-04", Amount: "0.1", PaidBRL: "0"})
+	r4, _ := s.Add(ctx, TxInput{Date: "2026-01-04", Amount: "0.1", PriceBRL: "0"})
 	if !slices.Equal(r4.NewMilestones, []int{100}) {
 		t.Fatalf("got %v", r4.NewMilestones)
 	}
@@ -163,12 +163,12 @@ func TestMilestonesCelebrateOnce(t *testing.T) {
 
 func TestUpdateAndDelete(t *testing.T) {
 	s, _, fx, _, _ := setup()
-	r, _ := s.Add(ctx, TxInput{Date: "2025-05-01", Amount: "0.001", PaidBRL: "500"})
+	r, _ := s.Add(ctx, TxInput{Date: "2025-05-01", Amount: "0.001", PriceBRL: "500.000"})
 	id := r.Transaction.ID
 
 	// same date → keeps rate, no new fetch
 	fx.days = nil
-	u, err := s.Update(ctx, id, TxInput{Date: "2025-05-01", Amount: "0.002", PaidBRL: "1000", Note: "corrigido"})
+	u, err := s.Update(ctx, id, TxInput{Date: "2025-05-01", Amount: "0.002", PriceBRL: "500.000", Note: "corrigido"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -179,11 +179,11 @@ func TestUpdateAndDelete(t *testing.T) {
 		t.Fatalf("summary %+v", u.Summary)
 	}
 	// new date → refetch
-	_, _ = s.Update(ctx, id, TxInput{Date: "2025-06-01", Amount: "0.002", PaidBRL: "1000"})
+	_, _ = s.Update(ctx, id, TxInput{Date: "2025-06-01", Amount: "0.002", PriceBRL: "500.000"})
 	if len(fx.days) != 1 {
 		t.Fatal("rate not refetched on date change")
 	}
-	if _, err := s.Update(ctx, "nope", TxInput{Date: "2025-06-01", Amount: "1", PaidBRL: "1"}); !errors.Is(err, ErrTxNotFound) {
+	if _, err := s.Update(ctx, "nope", TxInput{Date: "2025-06-01", Amount: "1", PriceBRL: "400.000"}); !errors.Is(err, ErrTxNotFound) {
 		t.Fatalf("got %v", err)
 	}
 	sum, err := s.Delete(id)
@@ -198,15 +198,15 @@ func TestUpdateAndDelete(t *testing.T) {
 func TestCompute(t *testing.T) {
 	r5 := money.Rate(5_000_000) // 5 BRL per USD
 	txs := []Transaction{
-		{Date: "2025-01-01", Sats: 10_000_000, PaidBRL: 5_000_000, USDBRLRate: &r5}, // 0.1 BTC for R$ 50.000
-		{Date: "2025-02-01", Sats: 10_000_000, PaidBRL: 5_000_000, USDBRLRate: &r5}, // 0.1 BTC for R$ 50.000
-		{Date: "2025-03-01", Sats: 5_000_000, PaidBRL: 0},                           // free 0.05 BTC
+		{Date: "2025-01-01", Sats: 10_000_000, PriceBRL: 50_000_000, USDBRLRate: &r5}, // 0.1 BTC at R$ 500k → R$ 50.000
+		{Date: "2025-02-01", Sats: 10_000_000, PriceBRL: 50_000_000, USDBRLRate: &r5}, // 0.1 BTC at R$ 500k → R$ 50.000
+		{Date: "2025-03-01", Sats: 5_000_000, PriceBRL: 0},                            // free 0.05 BTC
 	}
 	q := &Quote{BTCBRL: 60_000_000, BTCUSD: 11_000_000, FetchedAt: time.Now()} // R$ 600k, US$ 110k
 
 	s := compute(txs, money.Sats(money.SatsPerBTC), q)
 
-	if s.TotalSats != 25_000_000 || s.ProgressPPM != 250_000 || s.RemainingSats != 75_000_000 {
+	if s.TotalSats != 25_000_000 || s.ProgressPPM != 250_000 {
 		t.Fatalf("progress: %+v", s)
 	}
 	if s.CostBRL != 10_000_000 || *s.CostUSD != 2_000_000 {
@@ -220,9 +220,6 @@ func TestCompute(t *testing.T) {
 	}
 	if *s.ValueUSD != 2_750_000 || *s.PnLUSD != 750_000 || *s.PnLUSDPPM != 375_000 { // +37.5 %
 		t.Fatalf("pnl usd: %d %d %d", *s.ValueUSD, *s.PnLUSD, *s.PnLUSDPPM)
-	}
-	if *s.RemainingCostBRL != 45_000_000 {
-		t.Fatalf("remaining cost: %d", *s.RemainingCostBRL)
 	}
 	if !s.Milestones[2].Reached || s.Milestones[3].Reached { // 25 reached, 50 not
 		t.Fatalf("milestones: %+v", s.Milestones)
@@ -240,7 +237,7 @@ func TestCompute(t *testing.T) {
 	}
 	// over the goal
 	s = compute(append(txs, Transaction{Date: "2025-04-01", Sats: 100_000_000}), money.Sats(money.SatsPerBTC), q)
-	if s.ProgressPPM != 1_250_000 || s.RemainingSats != 0 {
+	if s.ProgressPPM != 1_250_000 {
 		t.Fatalf("over goal: %+v", s)
 	}
 }
@@ -264,8 +261,8 @@ func TestTimeline(t *testing.T) {
 
 func TestListOrder(t *testing.T) {
 	s, _, _, _, _ := setup()
-	_, _ = s.Add(ctx, TxInput{Date: "2025-01-01", Amount: "0.001", PaidBRL: "0"})
-	_, _ = s.Add(ctx, TxInput{Date: "2025-06-01", Amount: "0.002", PaidBRL: "0"})
+	_, _ = s.Add(ctx, TxInput{Date: "2025-01-01", Amount: "0.001", PriceBRL: "0"})
+	_, _ = s.Add(ctx, TxInput{Date: "2025-06-01", Amount: "0.002", PriceBRL: "0"})
 	l, _ := s.List()
 	if len(l) != 2 || l[0].Date != "2025-06-01" {
 		t.Fatalf("got %+v", l)

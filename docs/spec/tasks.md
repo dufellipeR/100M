@@ -27,7 +27,7 @@
 
 ## Fase 3: Módulo portfolio
 - [x] **T3.1** Entidade `Transaction` + validações + CRUD sobre o `Store`. *(RF-02.1–02.3, 02.5)*
-- [x] **T3.2** `Summary`: total, custo, preço médio, valor, P&L, restante. Recebe o snapshot de preço como parâmetro. *(RF-04)*
+- [x] **T3.2** `Summary`: total, custo, preço médio, valor, P&L. Recebe o snapshot de preço como parâmetro. *(RF-04)*
   ✅ Testes com cenários conhecidos (incluindo custo zero, sem snapshot e USD parcial).
 - [x] **T3.3** `Timeline` acumulada + `Milestones` (alcançados e recém-cruzados) + `celebrated_milestones`, com recálculo ao mudar a meta. *(RF-03, RF-05.1)*
 
@@ -51,7 +51,7 @@
 
 ## Fase 7: Frontend, dashboard
 - [x] **T7.1** Header com o badge de status de preço + botão Atualizar (cooldown e retry-after). *(RF-06)*
-- [x] **T7.2** Cards de números: acumulado, valor atual BRL/USD, custo, preço médio, P&L e restante. *(RF-04)*
+- [x] **T7.2** Cards de números: acumulado, valor atual BRL/USD, custo, preço médio e P&L. *(RF-04)*
 - [x] **T7.3** Modal de aporte (alternância BTC/sats, BRL, data, nota, cotação manual) + lista com editar e excluir. *(RF-02)*
 
 ## Fase 8: Visual de progresso (opção D)
@@ -81,6 +81,8 @@
 - `[~]` **T11.3:** workflow escrito em `.github/workflows/ci.yml`, ainda não executado (o repositório não tem remoto).
 
 ### Decisões confirmadas
-- Sem campo de taxa: o valor pago já inclui taxas.
+- Sem campo de taxa.
+- O aporte registra o **preço do BTC na compra** (não o valor pago); o valor pago é derivado (2026-12-05).
+- Card "Falta para a meta" removido (2026-12-05).
 - Aporte com mais de ~365 dias: a cotação USD fica pendente até ser digitada manualmente.
 - Repositório git com commits incrementais por fase.

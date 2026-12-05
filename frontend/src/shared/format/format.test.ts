@@ -9,6 +9,8 @@ import {
   formatSats,
   formatSigned,
   formatUSD,
+  parseAmountInput,
+  parseBRLInput,
   rateToInput,
   satsToInput,
   todayISO,
@@ -58,5 +60,25 @@ describe("format", () => {
     expect(centsToInput(5)).toBe("0,05");
     expect(rateToInput(5_712_300)).toBe("5,7123");
     expect(rateToInput(5_000_000)).toBe("5");
+  });
+});
+
+describe("input parsing", () => {
+  it("parses BRL like the Go side", () => {
+    expect(parseBRLInput("1.234,56")).toBe(123456);
+    expect(parseBRLInput("500.000")).toBe(50_000_000);
+    expect(parseBRLInput("R$ 612.345,67")).toBe(61_234_567);
+    expect(parseBRLInput("1234.5")).toBe(123450);
+    expect(parseBRLInput("1,2345")).toBeNull();
+    expect(parseBRLInput("abc")).toBeNull();
+    expect(parseBRLInput("")).toBeNull();
+  });
+
+  it("parses amounts", () => {
+    expect(parseAmountInput("0,001", "btc")).toBe(100_000);
+    expect(parseAmountInput("1", "btc")).toBe(100_000_000);
+    expect(parseAmountInput("0.000000001", "btc")).toBeNull();
+    expect(parseAmountInput("100.000", "sats")).toBe(100_000);
+    expect(parseAmountInput("12a", "sats")).toBeNull();
   });
 });

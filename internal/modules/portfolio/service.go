@@ -251,12 +251,12 @@ func (s *Service) parse(in TxInput) (Transaction, error) {
 		return tx, &FieldError{"amount", "a quantidade precisa ser maior que zero"}
 	}
 
-	paid := strings.TrimSpace(in.PaidBRL)
-	if paid == "" {
-		paid = "0"
+	price := strings.TrimSpace(in.PriceBRL)
+	if price == "" {
+		price = "0"
 	}
-	if tx.PaidBRL, err = money.ParseBRL(paid); err != nil {
-		return tx, &FieldError{"paidBrl", err.Error()}
+	if tx.PriceBRL, err = money.ParseBRL(price); err != nil {
+		return tx, &FieldError{"priceBrl", err.Error()}
 	}
 
 	if r := strings.TrimSpace(in.Rate); r != "" {
@@ -282,7 +282,7 @@ func (s *Service) resolveRate(ctx context.Context, tx *Transaction, manual strin
 		return ""
 	}
 	tx.USDBRLRate, tx.RateSource = nil, ""
-	if tx.PaidBRL == 0 {
+	if tx.PriceBRL == 0 {
 		return "" // nothing to convert
 	}
 	if s.fx == nil {

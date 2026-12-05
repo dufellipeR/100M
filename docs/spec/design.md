@@ -99,7 +99,7 @@ type Rate  int64   // cotação USD/BRL × 1_000_000 (6 casas)
       "id": "uuidv7",
       "date": "2025-03-14",          // data da compra (local, sem hora)
       "sats": 123456,
-      "paid_brl": 50000,             // centavos
+      "price_brl": 61234500,         // centavos por 1 BTC no momento da compra (0 = grátis)
       "usd_brl_rate": 5712345,       // Rate (pode ser null → USD pendente)
       "rate_source": "coingecko|manual|null",
       "note": "",
@@ -158,13 +158,13 @@ offset  tamanho  campo
 
 ```
 total_sats      = Σ sats
+paid_brl(tx)    = sats × price_brl / 1e8           (derivado, não armazenado)
 cost_brl        = Σ paid_brl
 cost_usd        = Σ paid_brl / usd_brl_rate             (só se todas as rates existem; senão "parcial")
 avg_price_brl   = cost_brl / (total_sats / 1e8)
 value_brl       = total_sats × snapshot.btc_brl / 1e8
 pnl_brl         = value_brl − cost_brl ;  pnl_pct = pnl_brl / cost_brl  (cost=0 → "∞/—")
 progress        = total_sats / goal_sats
-remaining_sats  = max(goal_sats − total_sats, 0) ; remaining_brl = remaining_sats × btc_brl / 1e8
 timeline        = aportes ordenados por data → série acumulada [(date, cum_sats)]
 milestones      = [1,10,25,50,75,100] → reached? newlyCrossed?
 ```

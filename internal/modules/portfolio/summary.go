@@ -25,18 +25,18 @@ func compute(txs []Transaction, goal money.Sats, q *Quote) Summary {
 	var costUSD money.Cents
 	for _, t := range txs {
 		sum.TotalSats += t.Sats
-		sum.CostBRL += t.PaidBRL
+		paid := t.Paid()
+		sum.CostBRL += paid
 		switch {
-		case t.PaidBRL == 0:
+		case paid == 0:
 			// free sats cost nothing in any currency
 		case t.USDBRLRate == nil:
 			sum.PendingRateCount++
 		default:
-			costUSD += money.BRLToUSD(t.PaidBRL, *t.USDBRLRate)
+			costUSD += money.BRLToUSD(paid, *t.USDBRLRate)
 		}
 	}
 
-	sum.RemainingSats = max(goal-sum.TotalSats, 0)
 	sum.ProgressPPM = money.RatioPPM(int64(sum.TotalSats), int64(goal))
 	sum.Milestones = milestones(sum.TotalSats, goal)
 
@@ -62,7 +62,6 @@ func compute(txs []Transaction, goal money.Sats, q *Quote) Summary {
 	valueBRL := money.ValueOf(sum.TotalSats, q.BTCBRL)
 	valueUSD := money.ValueOf(sum.TotalSats, q.BTCUSD)
 	sum.ValueBRL, sum.ValueUSD = ptr(valueBRL), ptr(valueUSD)
-	sum.RemainingCostBRL = ptr(money.ValueOf(sum.RemainingSats, q.BTCBRL))
 
 	pnl := valueBRL - sum.CostBRL
 	sum.PnLBRL = ptr(pnl)

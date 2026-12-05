@@ -106,3 +106,43 @@ export function formatRate(rate: number | null | undefined): string {
   if (rate == null) return "—";
   return new Intl.NumberFormat("pt-BR", { minimumFractionDigits: 4, maximumFractionDigits: 4 }).format(rate / 1_000_000);
 }
+
+// --- input parsing for live previews ----------------------------------------
+// Go is the source of truth for validation; these mirror its rules closely
+// enough to preview values while the user types. They return null when the
+// text is not (yet) a valid number.
+
+/** "1.234,56" | "1234.56" | "R$ 1.234" → cents */
+export function parseBRLInput(text: string): number | null {
+  let s = text.trim().replace(/^R\$/, "").replace(/\s/g, "");
+  if (!s || s.startsWith("-")) return null;
+  const lastDot = s.lastIndexOf(".");
+  const lastComma = s.lastIndexOf(",");
+  if (lastDot >= 0 && lastComma >= 0) {
+    const dec = lastComma > lastDot ? "," : ".";
+    const thou = dec === "," ? "." : ",";
+    s = s.split(thou).join("").replace(dec, ".");
+  } else if (lastDot >= 0 || lastComma >= 0) {
+    const sep = lastComma >= 0 ? "," : ".";
+    const parts = s.split(sep);
+    if (parts.length === 2 && parts[1].length <= 2) s = parts.join(".");
+    else if (parts.slice(1).every((p) => p.length === 3)) s = parts.join("");
+    else return null;
+  }
+  if (!/^\d*\.?\d{0,2}$/.test(s) || s === "" || s === ".") return null;
+  return Math.round(Number(s) * 100);
+}
+
+/** BTC ("0,001") or sats ("100.000") → sats */
+export function parseAmountInput(text: string, unit: "btc" | "sats"): number | null {
+  const s = text.trim();
+  if (!s || s.startsWith("-")) return null;
+  if (unit === "sats") {
+    const d = s.replace(/[\s.,_]/g, "");
+    return /^\d+$/.test(d) ? Number(d) : null;
+  }
+  const n = s.replace(",", ".");
+  if (!/^\d*\.?\d{0,8}$/.test(n) || n === "" || n === ".") return null;
+  const [w, f = ""] = n.split(".");
+  return Number(w || "0") * SATS_PER_BTC + Number(f.padEnd(8, "0"));
+}
