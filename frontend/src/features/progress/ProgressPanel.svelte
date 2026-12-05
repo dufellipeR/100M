@@ -12,7 +12,7 @@
   }
   let { summary, view, onviewchange }: Props = $props();
 
-  const COIN = 300;
+  const COIN = 320;
   const reducedMotion = typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   const progress = $derived(summary.progressPpm / 1_000_000);
@@ -35,16 +35,16 @@
   }
 </script>
 
-<section class="flex h-full flex-col rounded-2xl border border-border bg-surface p-5">
+<section class="rise flex h-full flex-col rounded-2xl border border-border bg-surface p-5" aria-labelledby="progress-title">
   <header class="flex items-center justify-between">
-    <h2 class="font-semibold">Rumo a {formatBTCShort(summary.goalSats)} BTC</h2>
+    <h2 id="progress-title" class="text-base font-semibold">Progresso da meta</h2>
     <div class="flex rounded-lg border border-border bg-bg p-0.5 text-xs" role="radiogroup" aria-label="Visualização">
       {#each [["liquid", "Líquido"], ["mosaic", "Mosaico"]] as [v, label] (v)}
         <button
           type="button"
           role="radio"
           aria-checked={view === v}
-          class="rounded-md px-2.5 py-1 transition-colors {view === v ? 'bg-surface-2 text-text' : 'text-muted hover:text-text'}"
+          class="rounded-md px-3 py-1.5 font-medium transition-colors duration-150 {view === v ? 'bg-surface-2 text-text shadow-sm' : 'text-muted hover:text-text'}"
           onclick={() => onviewchange(v as "liquid" | "mosaic")}>{label}</button
         >
       {/each}
@@ -68,9 +68,9 @@
       {#each milestones as m (m.percent)}
         <div class="absolute left-0 flex -translate-y-1/2 items-center gap-2" style="bottom:calc({pos(m.percent / 100)} - 6px)">
           <span
-            class="size-3 rounded-full border-2 transition-colors {m.reached ? 'border-btc bg-btc shadow-[0_0_10px_#f7931a]' : 'border-[#3a3a48] bg-bg'}"
+            class="size-3 rounded-full border-2 transition-colors duration-300 {m.reached ? 'border-btc bg-btc shadow-[0_0_10px_var(--color-btc)]' : 'border-border bg-bg'}"
           ></span>
-          <span class="tabular text-xs whitespace-nowrap {m.reached ? 'text-text' : 'text-muted/70'}">
+          <span class="tabular text-xs whitespace-nowrap {m.reached ? 'text-text' : 'text-muted'}">
             <strong class="font-semibold">{m.percent}%</strong>
             <span class="text-muted">· {formatBTCShort((summary.goalSats * m.percent) / 100)}</span>
           </span>
@@ -80,10 +80,10 @@
   </div>
 
   <div class="mt-4 text-center">
-    <div class="tabular text-4xl font-bold tracking-tight" title={formatPct(summary.progressPpm, 4)}>
+    <div class="tabular text-[44px] leading-none font-bold tracking-tight" title={formatPct(summary.progressPpm, 4)}>
       {formatPct(summary.progressPpm, 2)}
     </div>
-    <div class="tabular mt-1 text-sm text-muted">
+    <div class="tabular mt-2 text-sm text-muted">
       <span class="text-btc">{formatBTC(summary.totalSats)}</span> de {formatBTCShort(summary.goalSats)} BTC
     </div>
     {#if over}
@@ -91,7 +91,7 @@
         Meta superada: {formatPct(summary.progressPpm - 1_000_000, 2, true)} além
       </div>
     {:else if view === "mosaic"}
-      <div class="mt-1 text-xs text-muted/70">cada quadradinho = {formatSats(cellSats)} sats</div>
+      <div class="mt-1 text-xs text-muted">cada quadradinho = {formatSats(cellSats)} sats</div>
     {/if}
   </div>
 </section>

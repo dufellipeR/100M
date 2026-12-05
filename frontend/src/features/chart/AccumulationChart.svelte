@@ -5,6 +5,7 @@
   import { CanvasRenderer } from "echarts/renderers";
   import type { Point } from "$bindings/modules/portfolio";
   import { formatBTC, formatBTCShort, formatDate, formatSats, todayISO } from "$shared/format/format";
+  import { tokens as t } from "$shared/ui/tokens";
 
   echarts.use([LineChart, GridComponent, TooltipComponent, MarkLineComponent, CanvasRenderer]);
 
@@ -19,13 +20,32 @@
   let chart: echarts.ECharts | undefined;
   let scaleToGoal = $state(false);
 
+  // text alternative for screen readers
+  const summaryText = $derived.by(() => {
+    if (!timeline.length) return "Nenhum aporte registrado ainda.";
+    const last = timeline[timeline.length - 1];
+    return `${timeline.length} dias com aportes, de ${formatDate(timeline[0].date)} a ${formatDate(last.date)}. Acumulado atual: ${formatBTC(last.cumSats)} BTC.`;
+  });
+
   const BTC = 100_000_000;
 
+  function shiftDay(iso: string, days: number) {
+    const d = new Date(iso + "T12:00:00");
+    d.setDate(d.getDate() + days);
+    return todayISO(d);
+  }
+
   function option() {
-    const pts = timeline.map((p) => [p.date, p.cumSats / BTC, p.daySats] as const);
-    // extend the last level to today so the step line reaches the present
-    const today = todayISO();
-    if (pts.length && pts[pts.length - 1][0] < today) pts.push([today, pts[pts.length - 1][1], 0]);
+    const pts: [string, number, number][] = timeline.map((p) => [p.date, p.cumSats / BTC, p.daySats]);
+    if (pts.length) {
+      // start from zero the day before the first contribution, so even a
+      // single day renders as a step instead of a lone dot
+      pts.unshift([shiftDay(pts[0][0], -1), 0, 0]);
+      // extend the last level to today so the line reaches the present
+      const today = todayISO();
+      if (pts[pts.length - 1][0] < today) pts.push([today, pts[pts.length - 1][1], 0]);
+      else pts.push([shiftDay(today, 1), pts[pts.length - 1][1], 0]);
+    }
 
     const maxCum = pts.reduce((m, p) => Math.max(m, p[1]), 0);
     const yMax = scaleToGoal ? Math.max(goalSats / BTC, maxCum) : undefined;
@@ -36,33 +56,36 @@
     return {
       backgroundColor: "transparent",
       animationDuration: 700,
-      grid: { left: 12, right: 64, top: 24, bottom: 8, containLabel: true },
+      textStyle: { fontFamily: "Inter Variable, system-ui, sans-serif" },
+      grid: { left: 8, right: 56, top: 20, bottom: 4, containLabel: true },
       tooltip: {
         trigger: "axis",
-        backgroundColor: "#1d1d26",
-        borderColor: "#2a2a36",
-        textStyle: { color: "#e5e7eb", fontSize: 12 },
-        axisPointer: { lineStyle: { color: "#f7931a55" } },
+        backgroundColor: t.surface2,
+        borderColor: t.border,
+        textStyle: { color: t.text, fontSize: 12 },
+        axisPointer: { lineStyle: { color: t.btc, opacity: 0.4 } },
         formatter: (params: { data: [string, number, number] }[]) => {
           const [date, cum, day] = params[0].data;
-          const dayLine = day > 0 ? `<div style="color:#22c55e">+${formatBTC(day)} BTC neste dia</div>` : "";
+          const dayLine = day > 0 ? `<div style="color:${t.gain}">+${formatBTC(day)} BTC neste dia</div>` : "";
           return `<div style="font-weight:600;margin-bottom:4px">${formatDate(date)}</div>
-            <div><span style="color:#f7931a">${formatBTC(Math.round(cum * BTC))}</span> BTC</div>
-            <div style="color:#9ca3af">${formatSats(Math.round(cum * BTC))} sats</div>${dayLine}`;
+            <div><span style="color:${t.btc}">${formatBTC(Math.round(cum * BTC))}</span> BTC</div>
+            <div style="color:${t.muted}">${formatSats(Math.round(cum * BTC))} sats</div>${dayLine}`;
         },
       },
       xAxis: {
         type: "time",
-        axisLine: { lineStyle: { color: "#2a2a36" } },
-        axisLabel: { color: "#9ca3af", hideOverlap: true },
+        axisLine: { lineStyle: { color: t.border } },
+        axisTick: { show: false },
+        axisLabel: { color: t.muted, fontSize: 12, hideOverlap: true, formatter: { day: "{dd}/{MM}", month: "{dd}/{MM}", year: "{yyyy}" } },
+        minInterval: 86_400_000,
         splitLine: { show: false },
       },
       yAxis: {
         type: "value",
         min: 0,
         max: yMax,
-        axisLabel: { color: "#9ca3af", formatter: (v: number) => formatBTCShort(Math.round(v * BTC)) },
-        splitLine: { lineStyle: { color: "#1f1f29" } },
+        axisLabel: { color: t.muted, fontSize: 12, formatter: (v: number) => formatBTCShort(Math.round(v * BTC)) },
+        splitLine: { lineStyle: { color: t.grid } },
       },
       series: [
         {
@@ -71,22 +94,22 @@
           data: pts,
           symbol: "circle",
           symbolSize: (v: [string, number, number]) => (v[2] > 0 ? 7 : 0),
-          lineStyle: { color: "#f7931a", width: 2.5 },
-          itemStyle: { color: "#f7931a", borderColor: "#0b0b0f", borderWidth: 2 },
+          lineStyle: { color: t.btc, width: 2.5 },
+          itemStyle: { color: t.btc, borderColor: t.surface, borderWidth: 2 },
           areaStyle: {
             color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
-              { offset: 0, color: "rgba(247,147,26,0.35)" },
-              { offset: 1, color: "rgba(247,147,26,0.02)" },
+              { offset: 0, color: "rgba(247,147,26,0.42)" },
+              { offset: 1, color: "rgba(247,147,26,0.04)" },
             ]),
           },
           markLine: {
             silent: true,
             symbol: "none",
-            label: { color: "#9ca3af", fontSize: 11, formatter: (p: { name: string }) => p.name },
+            label: { color: t.muted, fontSize: 12, formatter: (p: { name: string }) => p.name },
             data: lines.map((m) => ({
               name: m.pct === 100 ? "Meta" : `${m.pct}%`,
               yAxis: m.v,
-              lineStyle: { color: m.pct === 100 ? "#f7931a" : "#3a3a48", type: m.pct === 100 ? "solid" : "dashed", width: 1 },
+              lineStyle: { color: m.pct === 100 ? t.btc : t.border, type: m.pct === 100 ? "solid" : "dashed", width: 1 },
             })),
           },
         },
@@ -112,16 +135,17 @@
   });
 </script>
 
-<section class="flex h-full flex-col rounded-2xl border border-border bg-surface p-5">
+<section class="rise flex h-full flex-col rounded-2xl border border-border bg-surface p-5" style="--i:5" aria-labelledby="chart-title">
   <header class="flex items-center justify-between">
-    <h2 class="font-semibold">Evolução do acumulado</h2>
-    <label class="flex cursor-pointer items-center gap-2 text-xs text-muted">
-      <input type="checkbox" class="size-3.5 accent-btc" bind:checked={scaleToGoal} />
+    <h2 id="chart-title" class="text-base font-semibold">Evolução do acumulado</h2>
+    <label class="flex items-center gap-2 text-xs text-muted transition-colors hover:text-text">
+      <input type="checkbox" class="size-4 accent-btc" bind:checked={scaleToGoal} />
       Escala até a meta
     </label>
   </header>
+  <p class="sr-only">{summaryText}</p>
   <div class="relative mt-3 min-h-[260px] flex-1">
-    <div bind:this={el} class="absolute inset-0"></div>
+    <div bind:this={el} class="absolute inset-0" aria-hidden="true"></div>
     {#if timeline.length === 0}
       <div class="absolute inset-0 grid place-items-center text-sm text-muted">Seus aportes aparecerão aqui.</div>
     {/if}

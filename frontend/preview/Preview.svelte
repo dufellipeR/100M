@@ -1,0 +1,50 @@
+<script lang="ts">
+  import type { Summary, Transaction, Point } from "$bindings/modules/portfolio";
+  import AccumulationChart from "$features/chart/AccumulationChart.svelte";
+  import StatsGrid from "$features/portfolio/StatsGrid.svelte";
+  import TxList from "$features/portfolio/TxList.svelte";
+  import ProgressPanel from "$features/progress/ProgressPanel.svelte";
+  import BrandMark from "$features/vault/BrandMark.svelte";
+  import TxForm from "$features/portfolio/TxForm.svelte";
+  import CreateVault from "$features/vault/CreateVault.svelte";
+  const params = new URLSearchParams(location.search);
+  import Button from "$shared/ui/Button.svelte";
+
+  const view = (new URLSearchParams(location.search).get("view") ?? "liquid") as "liquid" | "mosaic";
+  const ms = [1, 10, 25, 50, 75, 100];
+  const summary: Summary = {
+    txCount: 2, totalSats: 62_551_300, goalSats: 100_000_000, progressPpm: 625_513,
+    milestones: ms.map((p) => ({ percent: p, reached: p <= 62 })), pendingRateCount: 0,
+    costBrl: 15_769_095, costUsd: 2_765_489, avgPriceBrl: 25_209_860, avgPriceUsd: 4_421_154,
+    hasPrice: true, priceAt: new Date().toISOString(), priceBrl: 24_645_100, priceUsd: 4_322_000,
+    valueBrl: 15_415_830, valueUsd: 2_703_530, pnlBrl: -353_265, pnlBrlPpm: -22_400, pnlUsd: -61_959, pnlUsdPpm: -22_400,
+  };
+  const txs: Transaction[] = [
+    { id: "1", date: "2026-12-05", sats: 36_231_300, price_brl: 24_200_000, usd_brl_rate: 5_702_100, rate_source: "coingecko", note: "", created_at: "", updated_at: "" },
+    { id: "2", date: "2026-11-20", sats: 26_320_000, price_brl: 26_600_000, usd_brl_rate: null, rate_source: "", note: "DCA", created_at: "", updated_at: "" },
+  ];
+  const timeline: Point[] = [
+    { date: "2026-11-20", daySats: 26_320_000, cumSats: 26_320_000 },
+    { date: "2026-12-05", daySats: 36_231_300, cumSats: 62_551_300 },
+  ];
+</script>
+
+{#if params.get("screen") === "create"}
+  <CreateVault ondone={() => {}} onimport={() => {}} />
+{:else}
+<div class="flex min-h-screen flex-col">
+  <header class="flex items-center justify-between border-b border-border bg-bg/90 px-6 py-3">
+    <div class="flex items-center gap-3"><BrandMark size={30} /><div class="leading-tight"><span class="block text-base font-bold">21M</span><span class="block text-xs text-muted">Rumo a 1,00 BTC</span></div></div>
+    <Button variant="primary">Aporte</Button>
+  </header>
+  <main class="mx-auto grid w-full max-w-[1520px] grid-cols-1 gap-4 p-6 xl:grid-cols-[minmax(440px,500px)_1fr]">
+    <div class="xl:row-span-2"><ProgressPanel {summary} {view} onviewchange={() => {}} /></div>
+    <StatsGrid {summary} />
+    <AccumulationChart {timeline} goalSats={summary.goalSats} milestones={ms} />
+    <div class="xl:col-span-2"><TxList {txs} onedit={() => {}} ondelete={() => {}} /></div>
+  </main>
+</div>
+{#if params.get("modal")}
+  <TxForm defaultUnit="btc" onclose={() => {}} onsaved={() => {}} />
+{/if}
+{/if}

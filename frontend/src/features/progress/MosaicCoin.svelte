@@ -1,9 +1,10 @@
 <script lang="ts">
-  import { GLYPH_BARS, GLYPH_MAIN, GLYPH_ROTATION, GLYPH_STROKE_BARS, GLYPH_STROKE_MAIN } from "./glyph";
+  import { tokens } from "$shared/ui/tokens";
+  import { GLYPH_BARS, GLYPH_MAIN, GLYPH_ROTATION, GLYPH_STROKE_BARS, GLYPH_STROKE_MAIN } from "$shared/ui/glyph";
 
   // 10 000 cells inside a circle; each one is goal/10 000. The ₿ glyph cells
-  // light up first (the coin is being "minted"), then the rest in a fixed
-  // pseudo-random order. At 100 % the mosaic is the Bitcoin logo.
+  // light up first (the coin is being "minted"), then the rest grows from the
+  // center outwards. At 100 % the mosaic is the Bitcoin logo.
   let { progress, size = 300 }: { progress: number; size?: number } = $props();
 
   const CELLS = 10_000;
@@ -57,11 +58,13 @@
     all.sort((a, b) => a.d - b.d);
     const disc = all.slice(0, CELLS);
     const glyph = disc.filter((c) => c.glyph).sort((a, b) => a.y - b.y || a.x - b.x);
-    const rest = disc.filter((c) => !c.glyph);
-    for (let i = rest.length - 1; i > 0; i--) {
-      const j = Math.floor(rnd() * (i + 1));
-      [rest[i], rest[j]] = [rest[j], rest[i]];
-    }
+    // the rest grows from the center outwards with a jittered edge, so the
+    // lit area reads as one organic disc around the glyph instead of noise
+    const rest = disc
+      .filter((c) => !c.glyph)
+      .map((c) => ({ c, k: c.d + rnd() * 7 }))
+      .sort((a, b) => a.k - b.k)
+      .map((x) => x.c);
     return [...glyph, ...rest];
   }
 
@@ -84,7 +87,7 @@
       if (i < n) {
         ctx.fillStyle = c.glyph ? `hsl(36 100% ${93 + c.shade * 5}%)` : `hsl(${30 + c.shade * 8} 93% ${48 + c.shade * 10}%)`;
       } else {
-        ctx.fillStyle = c.glyph ? "#3b3b4a" : `hsl(240 10% ${13 + c.shade * 3}%)`;
+        ctx.fillStyle = c.glyph ? tokens.coinEmptyStroke : `hsl(220 26% ${13 + c.shade * 3}%)`;
       }
       ctx.fillRect(c.x * cell + gap / 2, c.y * cell + gap / 2, cell - gap, cell - gap);
     });

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import RefreshCw from "@lucide/svelte/icons/refresh-cw";
   import { formatDateTime } from "$shared/format/format";
   import { pricing } from "./store.svelte";
 
@@ -69,14 +70,12 @@
 
   <button
     type="button"
-    class="inline-flex h-9 items-center gap-2 rounded-full border border-border bg-surface px-3 text-xs font-medium transition-colors hover:border-btc/60 hover:text-btc disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:border-border disabled:hover:text-text"
+    class="inline-flex h-9 items-center gap-2 rounded-full border border-border bg-surface px-3.5 text-xs font-medium transition-colors duration-150 hover:border-btc/60 hover:text-btc disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:border-border disabled:hover:text-text"
     disabled={pricing.refreshing || waitSecs > 0}
     onclick={refresh}
     title={waitSecs > 0 ? "Aguarde para atualizar novamente" : "Buscar cotação na CoinGecko"}
   >
-    <svg class="size-3.5" class:animate-spin={pricing.refreshing} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
-      <path d="M21 12a9 9 0 1 1-2.64-6.36M21 4v5h-5" />
-    </svg>
+    <RefreshCw size={14} class={pricing.refreshing ? "animate-spin" : ""} aria-hidden="true" />
     {#if pricing.refreshing}Atualizando…{:else if waitSecs > 0}Aguarde {fmtWait(waitSecs)}{:else}Atualizar{/if}
   </button>
 </div>

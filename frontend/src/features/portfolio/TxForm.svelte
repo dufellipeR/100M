@@ -1,4 +1,5 @@
 <script lang="ts">
+  import ChevronDown from "@lucide/svelte/icons/chevron-down";
   import type { ChangeResult, Transaction, TxInput } from "$bindings/modules/portfolio";
   import { toAppError } from "$shared/api/errors";
   import { centsToInput, formatBRL, formatBTC, parseAmountInput, parseBRLInput, rateToInput, satsToInput, todayISO } from "$shared/format/format";
@@ -102,7 +103,7 @@
               type="button"
               role="radio"
               aria-checked={unit === val}
-              class="rounded-md px-3 transition-colors {unit === val ? 'bg-btc text-black font-semibold' : 'text-muted hover:text-text'}"
+              class="rounded-md px-3 transition-colors duration-150 {unit === val ? 'bg-btc text-on-btc font-semibold' : 'text-muted hover:text-text'}"
               onclick={() => (unit = val as "btc" | "sats")}>{lbl}</button
             >
           {/each}
@@ -126,9 +127,9 @@
     </Field>
 
     <div class="rounded-xl border border-border">
-      <button type="button" class="flex w-full items-center justify-between px-4 py-2.5 text-sm text-muted hover:text-text" onclick={() => (showAdvanced = !showAdvanced)}>
+      <button type="button" class="flex w-full items-center justify-between rounded-xl px-4 py-2.5 text-sm text-muted transition-colors hover:text-text" aria-expanded={showAdvanced} onclick={() => (showAdvanced = !showAdvanced)}>
         <span>Cotação USD/BRL do dia</span>
-        <svg class="size-4 transition-transform" class:rotate-180={showAdvanced} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6" /></svg>
+        <ChevronDown size={16} class="transition-transform duration-200 {showAdvanced ? 'rotate-180' : ''}" aria-hidden="true" />
       </button>
       {#if showAdvanced}
         <div class="border-t border-border px-4 pt-3 pb-4">

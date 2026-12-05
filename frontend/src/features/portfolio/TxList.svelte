@@ -1,5 +1,8 @@
 <script lang="ts">
+  import Pencil from "@lucide/svelte/icons/pencil";
+  import Trash from "@lucide/svelte/icons/trash";
   import type { Transaction } from "$bindings/modules/portfolio";
+  import IconButton from "$shared/ui/IconButton.svelte";
   import { formatBRL, formatBTC, formatDate, formatRate, formatSats, formatUSD } from "$shared/format/format";
 
   interface Props {
@@ -18,9 +21,9 @@
   }
 </script>
 
-<div class="overflow-hidden rounded-2xl border border-border bg-surface">
+<section class="rise overflow-hidden rounded-2xl border border-border bg-surface" style="--i:6" aria-labelledby="tx-title">
   <div class="flex items-center justify-between px-5 py-4">
-    <h2 class="font-semibold">Aportes</h2>
+    <h2 id="tx-title" class="text-base font-semibold">Aportes</h2>
     <span class="text-xs text-muted">{txs.length} {txs.length === 1 ? "registro" : "registros"}</span>
   </div>
   {#if txs.length === 0}
@@ -30,22 +33,22 @@
   {:else}
     <div class="max-h-[420px] overflow-y-auto border-t border-border">
       <table class="w-full text-sm">
-        <thead class="sticky top-0 bg-surface text-xs text-muted uppercase">
-          <tr class="[&>th]:px-4 [&>th]:py-2.5 [&>th]:font-medium">
+        <thead class="sticky top-0 z-10 bg-surface text-xs tracking-wide text-muted uppercase">
+          <tr class="[&>th]:px-5 [&>th]:py-3 [&>th]:font-medium">
             <th class="text-left">Data</th>
             <th class="text-right">Quantidade</th>
             <th class="text-right">Preço do BTC</th>
             <th class="text-right">Pago</th>
             <th class="text-right">Em dólar</th>
             <th class="text-left">Nota</th>
-            <th class="w-20"></th>
+            <th class="w-24"><span class="sr-only">Ações</span></th>
           </tr>
         </thead>
         <tbody class="tabular">
           {#each txs as t (t.id)}
             {@const free = t.price_brl === 0}
             {@const usd = usdPaid(t)}
-            <tr class="group border-t border-border/60 hover:bg-surface-2/60 [&>td]:px-4 [&>td]:py-2.5">
+            <tr class="group border-t border-border/70 transition-colors duration-150 hover:bg-surface-2/50 [&>td]:px-5 [&>td]:py-3">
               <td class="whitespace-nowrap">{formatDate(t.date)}</td>
               <td class="text-right whitespace-nowrap">
                 <span class="text-btc">{formatBTC(t.sats)}</span>
@@ -71,13 +74,9 @@
               </td>
               <td class="max-w-48 truncate text-muted" title={t.note}>{t.note || ""}</td>
               <td class="text-right whitespace-nowrap">
-                <div class="flex justify-end gap-1 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100">
-                  <button type="button" class="rounded-md p-1.5 text-muted hover:bg-surface-2 hover:text-text" onclick={() => onedit(t)} aria-label="Editar">
-                    <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 1 1 3 3L7 19l-4 1 1-4Z" /></svg>
-                  </button>
-                  <button type="button" class="rounded-md p-1.5 text-muted hover:bg-loss/15 hover:text-loss" onclick={() => ondelete(t)} aria-label="Excluir">
-                    <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6" /></svg>
-                  </button>
+                <div class="flex justify-end gap-1 opacity-40 transition-opacity duration-150 group-focus-within:opacity-100 group-hover:opacity-100">
+                  <IconButton label="Editar aporte de {formatDate(t.date)}" class="size-8" onclick={() => onedit(t)}><Pencil size={16} aria-hidden="true" /></IconButton>
+                  <IconButton label="Excluir aporte de {formatDate(t.date)}" tone="danger" class="size-8" onclick={() => ondelete(t)}><Trash size={16} aria-hidden="true" /></IconButton>
                 </div>
               </td>
             </tr>
@@ -86,4 +85,4 @@
       </table>
     </div>
   {/if}
-</div>
+</section>

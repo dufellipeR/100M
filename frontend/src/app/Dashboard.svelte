@@ -1,5 +1,8 @@
 <script lang="ts">
   import { onMount } from "svelte";
+  import Lock from "@lucide/svelte/icons/lock";
+  import Plus from "@lucide/svelte/icons/plus";
+  import Settings from "@lucide/svelte/icons/settings";
   import type { ChangeResult, Transaction } from "$bindings/modules/portfolio";
   import AccumulationChart from "$features/chart/AccumulationChart.svelte";
   import StatsGrid from "$features/portfolio/StatsGrid.svelte";
@@ -15,8 +18,9 @@
   import ImportVault from "$features/vault/ImportVault.svelte";
   import VaultSettings from "$features/vault/VaultSettings.svelte";
   import { toAppError } from "$shared/api/errors";
-  import { formatBTC, formatDate } from "$shared/format/format";
+  import { formatBTC, formatBTCShort, formatDate } from "$shared/format/format";
   import Button from "$shared/ui/Button.svelte";
+  import IconButton from "$shared/ui/IconButton.svelte";
   import Modal from "$shared/ui/Modal.svelte";
   import { toasts } from "$shared/ui/toast.svelte";
 
@@ -69,7 +73,7 @@
       setTimeout(() => {
         progressPanel?.celebrate();
         toasts.push(
-          top === 100 ? "🏆 Você atingiu a sua meta! Parabéns, hodler!" : `🎉 Marco atingido: ${top}% da meta!`,
+          top === 100 ? "Você atingiu a sua meta! Parabéns, hodler!" : `Marco atingido: ${top}% da meta!`,
           "celebrate",
           7000,
         );
@@ -106,32 +110,31 @@
 </script>
 
 <div class="flex min-h-screen flex-col">
-  <header class="sticky top-0 z-20 flex items-center justify-between border-b border-border bg-bg/85 px-6 py-3 backdrop-blur">
+  <header class="sticky top-0 z-20 flex items-center justify-between border-b border-border bg-bg/90 px-6 py-3 backdrop-blur">
     <div class="flex items-center gap-3">
-      <BrandMark size={32} />
-      <span class="text-lg font-bold tracking-tight">21M</span>
+      <BrandMark size={30} />
+      <div class="leading-tight">
+        <span class="block text-base font-bold tracking-tight">21M</span>
+        <span class="block text-xs text-muted">Rumo a {settings.value ? formatBTCShort(settings.value.goalSats) : "1"} BTC</span>
+      </div>
     </div>
     <div class="flex items-center gap-2">
       <PriceStatus {onrefreshed} />
       <div class="mx-1 h-6 w-px bg-border"></div>
-      <Button variant="primary" onclick={openNew} disabled={!ready}>+ Aporte</Button>
-      <button type="button" class="grid size-10 place-items-center rounded-lg text-muted hover:bg-surface-2 hover:text-text" onclick={() => (settingsOpen = true)} aria-label="Configurações" title="Configurações" disabled={!ready}>
-        <svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z" /></svg>
-      </button>
-      <button type="button" class="grid size-10 place-items-center rounded-lg text-muted hover:bg-surface-2 hover:text-text" onclick={onlock} aria-label="Bloquear" title="Bloquear">
-        <svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="11" width="16" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></svg>
-      </button>
+      <Button variant="primary" onclick={openNew} disabled={!ready}><Plus size={16} strokeWidth={2.5} aria-hidden="true" />Aporte</Button>
+      <IconButton label="Configurações" onclick={() => (settingsOpen = true)} disabled={!ready}><Settings size={20} aria-hidden="true" /></IconButton>
+      <IconButton label="Bloquear" onclick={onlock}><Lock size={20} aria-hidden="true" /></IconButton>
     </div>
   </header>
 
   {#if ready && portfolio.summary && settings.value}
-    <main class="mx-auto grid w-full max-w-[1500px] grid-cols-[minmax(470px,520px)_1fr] gap-4 p-6">
-      <div class="row-span-2">
+    <main class="mx-auto grid w-full max-w-[1520px] grid-cols-1 gap-4 p-6 xl:grid-cols-[minmax(440px,500px)_1fr]">
+      <div class="xl:row-span-2">
         <ProgressPanel bind:this={progressPanel} summary={portfolio.summary} view={settings.value.progressView as "liquid" | "mosaic"} onviewchange={setView} />
       </div>
       <StatsGrid summary={portfolio.summary} />
       <AccumulationChart timeline={portfolio.timeline} goalSats={portfolio.summary.goalSats} milestones={(portfolio.summary.milestones ?? []).map((m) => m.percent)} />
-      <div class="col-span-2">
+      <div class="xl:col-span-2">
         <TxList txs={portfolio.txs} onedit={openEdit} ondelete={(t) => (deleting = t)} />
       </div>
     </main>

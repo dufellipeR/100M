@@ -94,7 +94,7 @@
           {#each [["btc", "BTC"], ["sats", "sats"]] as [v, label] (v)}
             <button
               type="button"
-              class="rounded-md px-3 py-1 transition-colors {s.inputUnit === v ? 'bg-btc font-semibold text-black' : 'text-muted hover:text-text'}"
+              class="rounded-md px-3 py-1 transition-colors {s.inputUnit === v ? 'bg-btc font-semibold text-on-btc' : 'text-muted hover:text-text'}"
               onclick={() => setUnit(v as "btc" | "sats")}>{label}</button
             >
           {/each}
