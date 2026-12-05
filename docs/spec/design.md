@@ -223,7 +223,7 @@ type Status struct {
 | `SettingsService` | `Get()`, `SetGoal(sats)`, `SetAPIKey(k)`, `SetInputUnit(u)` |
 
 - Os diálogos de arquivo (export/import) usam a API de dialogs do Wails v3.
-- Os DTOs usam `string` para valores grandes (sats e centavos), para não perder precisão no `number` do JS acima de 2^53. Na prática int64 em sats cabe, mas fica consistente. O frontend usa `bigint` quando precisa.
+- Os DTOs de saída usam **números inteiros** (sats, centavos, ppm). O máximo de sats (2,1×10¹⁵) fica abaixo de 2^53, então o `number` do JS é exato. Os DTOs de **entrada** (formulário) usam strings, e o parse exato e pt-BR é feito no Go.
 - Erros chegam ao frontend com `code` + `message` (pt-BR).
 
 ## 9. Frontend
