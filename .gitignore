@@ -22,3 +22,8 @@ frontend/bindings/
 *.swp
 .task
 .wails
+
+# Packaging artifacts
+build/linux/appimage/build/
+build/linux/appimage/twentyonem
+build/linux/appimage/twentyonem.png

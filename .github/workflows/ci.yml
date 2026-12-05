@@ -1,0 +1,55 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version: "1.27.x" }
+      - uses: actions/setup-node@v4
+        with: { node-version: "22" }
+      - name: System deps
+        run: sudo apt-get update && sudo apt-get install -y libgtk-4-dev libwebkitgtk-6.0-dev libsoup-3.0-dev
+      - name: Go tests
+        run: go test -race ./...
+      - name: Frontend tests
+        working-directory: frontend
+        run: npm ci && npm test
+
+  package:
+    needs: test
+    strategy:
+      matrix:
+        os: [ubuntu-24.04, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version: "1.27.x" }
+      - uses: actions/setup-node@v4
+        with: { node-version: "22" }
+      - name: Linux deps
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libgtk-4-dev libwebkitgtk-6.0-dev libsoup-3.0-dev
+      - name: NSIS
+        if: runner.os == 'Windows'
+        run: choco install nsis -y
+      - name: Wails CLI
+        run: go install github.com/wailsapp/wails/v3/cmd/wails3@v3.1.0
+      - name: Package
+        run: wails3 package
+      - uses: actions/upload-artifact@v4
+        with:
+          name: 21m-${{ runner.os }}
+          path: |
+            bin/*.deb
+            bin/*.rpm
+            bin/*.AppImage
+            bin/*installer*.exe
+          if-no-files-found: warn

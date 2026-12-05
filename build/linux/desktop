@@ -1,13 +1,13 @@
 [Desktop Entry]
 Version=1.0
-Name=My Product
-Comment=A twentyonem application
+Name=21M
+Comment=Sua jornada rumo a 1 bitcoin
 # The Exec line includes %u to pass the URL to the application
 Exec=/usr/local/bin/twentyonem %u
 Terminal=false
 Type=Application
 Icon=twentyonem
-Categories=Utility;
+Categories=Office;Finance;
 StartupWMClass=twentyonem
 
  

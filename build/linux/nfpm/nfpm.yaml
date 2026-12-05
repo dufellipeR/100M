@@ -10,9 +10,9 @@ version: "0.1.0"
 section: "default"
 priority: "extra"
 maintainer: ${GIT_COMMITTER_NAME} <${GIT_COMMITTER_EMAIL}>
-description: "A twentyonem application"
-vendor: "My Company"
-homepage: "https://wails.io"
+description: "Sua jornada rumo a 1 bitcoin"
+vendor: "21M"
+homepage: ""
 license: "MIT"
 release: "1"
 

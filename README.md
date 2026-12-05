@@ -1,59 +1,58 @@
-# Welcome to Your New Wails3 Project!
+# 21M
 
-Congratulations on generating your Wails3 application! This README will guide you through the next steps to get your project up and running.
+Desktop app (Linux e Windows) para acompanhar sua jornada **rumo a 1 bitcoin**, ou à meta que você escolher.
 
-## Getting Started
+- Progresso em uma moeda que enche como líquido (ou um mosaico de 10.000 células que "cunha" o ₿), com marcos de 1 %, 10 %, 25 %, 50 %, 75 % e 100 % e uma comemoração quando cada um é atingido.
+- Aportes com data, quantidade (BTC ou sats), valor pago em R$ (pode ser 0) e nota. A cotação USD/BRL do dia da compra é buscada automaticamente ou informada à mão.
+- Painel: acumulado, valor atual (R$ e US$), ganho/perda, preço médio, total investido e quanto falta.
+- Gráfico da evolução do acumulado.
+- Cotação da CoinGecko por botão **Atualizar** (sem atualização ao vivo). A saúde da fonte fica sempre visível (🟢 ok · 🟡 desatualizado · 🔴 indisponível).
+- **Tudo criptografado em repouso** (Argon2id + XChaCha20-Poly1305). Sem a senha, nada abre.
 
-1. Navigate to your project directory in the terminal.
+> ⚠️ **Não existe recuperação de senha.** Se esquecer a senha, os dados não podem ser recuperados. Faça backups em *Configurações → Exportar*: o backup continua criptografado.
 
-2. To run your application in development mode, use the following command:
+## Onde ficam os dados
 
-   ```
-   wails3 dev
-   ```
+| Sistema | Arquivo |
+|---|---|
+| Linux | `~/.config/21M/vault.21m` (+ `vault.21m.bak`, a versão anterior) |
+| Windows | `%AppData%\21M\vault.21m` |
 
-   This will start your application and enable hot-reloading for both frontend and backend changes.
+Para testar sem tocar no cofre real: `TWENTYONEM_VAULT=/tmp/teste.21m ./bin/twentyonem`.
 
-3. To build your application for production, use:
+## Desenvolvimento
 
-   ```
-   wails3 build
-   ```
+Requisitos: Go 1.27+, Node 22+, CLI do Wails v3 (`go install github.com/wailsapp/wails/v3/cmd/wails3@v3.1.0`).
+No Linux: `sudo apt install libgtk-4-dev libwebkitgtk-6.0-dev libsoup-3.0-dev pkg-config build-essential`.
 
-   This will create a production-ready executable in the `build` directory.
+```bash
+wails3 dev          # app com hot reload
+wails3 task test    # testes Go + Vitest
+wails3 build        # binário em bin/
+wails3 package      # Linux: .deb, .rpm, .pkg.tar.zst, AppImage
+wails3 package GOOS=windows   # Windows: instalador NSIS (requer makensis)
+```
 
-## Exploring Wails3 Features
+O build de Windows (`wails3 build GOOS=windows`) compila a partir do Linux sem CGO. O instalador precisa do `makensis` (`sudo apt install nsis`) ou do workflow de CI (`.github/workflows/ci.yml`), que empacota em um runner Windows.
 
-Now that you have your project set up, it's time to explore the features that Wails3 offers:
+## Arquitetura
 
-1. **Check out the examples**: The best way to learn is by example. Visit the `examples` directory in the `v3/examples` directory to see various sample applications.
+Monolito modular: cada módulo em `internal/modules/` é um pacote com fronteira explícita. Eles se comunicam por interfaces (ports) ligadas em `internal/app`.
 
-2. **Run an example**: To run any of the examples, navigate to the example's directory and use:
+```
+internal/
+  app/                composição + serviços Wails (camada fina)
+  modules/
+    vault/            arquivo cifrado, seções tipadas, export/import
+    portfolio/        aportes, cálculos, marcos, timeline
+    pricing/          status da fonte, snapshot, cooldown (+ coingecko/)
+    settings/         meta, preferências, chave da API
+  platform/           crypto, atomicfile, httpx
+  shared/money/       Sats, Cents, Rate: aritmética exata, sem float
+frontend/src/
+  app/                fluxo (cofre ↔ dashboard) e composição
+  features/           vault, portfolio, progress, chart, pricing, settings
+  shared/             formatadores pt-BR, UI base, erros
+```
 
-   ```
-   go run .
-   ```
-
-   Note: Some examples may be under development during the alpha phase.
-
-3. **Explore the documentation**: Visit the [Wails3 documentation](https://v3.wails.io/) for in-depth guides and API references.
-
-4. **Join the community**: Have questions or want to share your progress? Join the [Wails Discord](https://discord.gg/JDdSxwjhGf) or visit the [Wails discussions on GitHub](https://github.com/wailsapp/wails/discussions).
-
-## Project Structure
-
-Take a moment to familiarize yourself with your project structure:
-
-- `frontend/`: Contains your frontend code (HTML, CSS, JavaScript/TypeScript)
-- `main.go`: The entry point of your Go backend
-- `app.go`: Define your application structure and methods here
-- `wails.json`: Configuration file for your Wails project
-
-## Next Steps
-
-1. Modify the frontend in the `frontend/` directory to create your desired UI.
-2. Add backend functionality in `main.go`.
-3. Use `wails3 dev` to see your changes in real-time.
-4. When ready, build your application with `wails3 build`.
-
-Happy coding with Wails3! If you encounter any issues or have questions, don't hesitate to consult the documentation or reach out to the Wails community.
+Especificação completa em [`docs/spec/`](docs/spec/).
