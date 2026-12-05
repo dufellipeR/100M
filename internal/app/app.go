@@ -6,7 +6,53 @@ import (
 	"io/fs"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
+
+	"twentyonem/internal/app/services"
+	"twentyonem/internal/modules/portfolio"
+	"twentyonem/internal/modules/pricing"
+	"twentyonem/internal/modules/pricing/coingecko"
+	"twentyonem/internal/modules/settings"
+	"twentyonem/internal/modules/vault"
+	"twentyonem/internal/platform/httpx"
 )
+
+// Version is the app version (overridable with -ldflags "-X").
+var Version = "0.1.0"
+
+// Modules groups the wired module services (useful for tests).
+type Modules struct {
+	Vault     *vault.Vault
+	Settings  *settings.Service
+	Pricing   *pricing.Service
+	Portfolio *portfolio.Service
+}
+
+// Wire builds every module and connects their ports.
+func Wire(v *vault.Vault, provider pricing.Provider) *Modules {
+	set := settings.New(vault.NewSection[settings.Settings](v, "settings"))
+	if provider == nil {
+		provider = coingecko.New(httpx.New("21M-desktop/"+Version), set.APIKey)
+	}
+	pr := pricing.New(provider, vault.NewSection[pricing.State](v, "pricing"))
+	pf := portfolio.New(
+		vault.NewSection[portfolio.State](v, "portfolio"),
+		pr,
+		set,
+		priceAdapter{pr},
+	)
+	return &Modules{Vault: v, Settings: set, Pricing: pr, Portfolio: pf}
+}
+
+// priceAdapter exposes the pricing snapshot as a portfolio.PriceSource.
+type priceAdapter struct{ p *pricing.Service }
+
+func (a priceAdapter) Latest() (*portfolio.Quote, error) {
+	s, err := a.p.Latest()
+	if err != nil || s == nil {
+		return nil, err
+	}
+	return &portfolio.Quote{BTCBRL: s.BTCBRL, BTCUSD: s.BTCUSD, FetchedAt: s.FetchedAt}, nil
+}
 
 // App wraps the Wails application.
 type App struct {
@@ -15,10 +61,22 @@ type App struct {
 
 // New builds the application with all modules wired.
 func New(assets fs.FS) (*App, error) {
+	v, err := vault.New(vault.Options{})
+	if err != nil {
+		return nil, err
+	}
+	m := Wire(v, nil)
+
 	wa := application.New(application.Options{
 		Name:        "21M",
 		Description: "Sua jornada rumo a 1 bitcoin",
-		Services:    []application.Service{},
+		Services: []application.Service{
+			application.NewService(&services.VaultService{V: m.Vault}),
+			application.NewService(&services.PortfolioService{P: m.Portfolio}),
+			application.NewService(&services.PricingService{P: m.Pricing}),
+			application.NewService(&services.SettingsService{S: m.Settings, P: m.Portfolio}),
+		},
+		MarshalError: marshalError,
 		Assets: application.AssetOptions{
 			Handler: application.AssetFileServerFS(assets),
 		},
@@ -26,10 +84,10 @@ func New(assets fs.FS) (*App, error) {
 
 	wa.Window.NewWithOptions(application.WebviewWindowOptions{
 		Title:            "21M",
-		Width:            1200,
-		Height:           800,
-		MinWidth:         960,
-		MinHeight:        640,
+		Width:            1280,
+		Height:           840,
+		MinWidth:         1000,
+		MinHeight:        680,
 		BackgroundColour: application.NewRGB(11, 11, 15),
 		URL:              "/",
 	})
