@@ -35,7 +35,8 @@
     index={2}
     icon={pnlTone === "loss" ? TrendingDown : TrendingUp}
     label={sold ? (pnlTone === "loss" ? "Perda não realizada" : "Ganho não realizado") : pnlTone === "loss" ? "Perda" : "Ganho"}
-    value={withPct(formatSigned(s.pnlBrl, "BRL"), s.pnlBrlPpm)}
+    value={formatSigned(s.pnlBrl, "BRL")}
+    pct={s.pnlBrlPpm != null ? formatPct(s.pnlBrlPpm, 2, true) : undefined}
     sub={withPct(formatSigned(s.pnlUsd, "USD"), s.pnlUsdPpm)}
     tone={pnlTone}
     note={noPrice ?? (s.pnlUsd == null && s.pendingRateCount > 0 ? usdNote : undefined)}

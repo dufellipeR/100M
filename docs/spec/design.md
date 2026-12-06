@@ -254,7 +254,7 @@ type Status struct {
 | CoinGecko muda o formato ou passa a exigir chave | Validação estrita + estado `unavailable` visível + interface `Provider` para trocar de fonte. |
 | Esquecer a senha | Aviso explícito na criação. Decisão consciente: sem recuperação. |
 | Arquivo corrompido em queda de energia | Gravação atômica + `.bak`. |
-| MCP exposto a outro processo local ou site | Loopback + token bearer + bloqueio de `Origin`/`Host` + opt-in. Só registra aportes novos (sem editar ou excluir). |
+| MCP exposto a outro processo local ou site | Loopback + token bearer + bloqueio de `Origin`/`Host` + opt-in. Só registra transações novas (sem editar ou excluir). |
 | Dados financeiros vão para o contexto do Claude | Opt-in explícito, com o aviso exibido no toggle. |
 
 ## 12. Servidor MCP (integração com o Claude Code)

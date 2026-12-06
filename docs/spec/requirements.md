@@ -79,7 +79,7 @@ App desktop pessoal (Linux + Windows) para **acompanhar e motivar a jornada até
 - Meta, chave da CoinGecko, unidade padrão de entrada (BTC ou sats), trocar senha, exportar e importar.
 
 ### RF-08 Integração com o Claude (MCP)
-- **RF-08.1** O 21M expõe um servidor **MCP** local para o **Claude Code** consultar a carteira e **registrar aportes novos**. Editar e excluir ficam fora: continuam só na UI.
+- **RF-08.1** O 21M expõe um servidor **MCP** local para o **Claude Code** consultar a carteira e **registrar compras e vendas novas** (uma a uma ou em lote, ver RF-08.7). Editar e excluir ficam fora: continuam só na UI.
 - **RF-08.2** **Opt-in:** o servidor vem desligado. Um toggle em Configurações → "Integração com o Claude" o liga, e a escolha fica salva no vault.
 - **RF-08.3** O MCP só responde com o **app aberto e o cofre desbloqueado**. Bloquear o cofre ou fechar o app derruba o servidor. A senha nunca sai do app.
 - **RF-08.4** **Acesso protegido:** o servidor escuta só em `127.0.0.1` e exige um token secreto gerado pelo app. A tela de configurações mostra o comando `claude mcp add …` pronto para copiar e um botão para **gerar um novo token**, que invalida o anterior.

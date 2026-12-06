@@ -61,7 +61,7 @@
 
 <h3 class="mb-1 text-sm font-semibold tracking-wide text-btc uppercase">Integração com o Claude</h3>
 <p class="mb-3 text-xs text-muted">
-  Deixa o Claude Code consultar a carteira e registrar aportes novos via MCP. Funciona só com o 21M aberto e desbloqueado, e o acesso fica restrito a este computador. Ao ligar, os dados da carteira passam a ir para o Claude quando ele usa as ferramentas.
+  Deixa o Claude Code consultar a carteira e registrar compras e vendas (uma a uma ou importando um extrato) via MCP. Funciona só com o 21M aberto e desbloqueado, e o acesso fica restrito a este computador. Ao ligar, os dados da carteira passam a ir para o Claude quando ele usa as ferramentas.
 </p>
 
 {#if mcp}
