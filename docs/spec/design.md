@@ -310,3 +310,65 @@ Porta fixa `21210` na v1, para o comando `claude mcp add` não mudar a cada exec
 
 ### 12.6 Atualização da UI
 Depois de um `add_contribution` bem-sucedido, o mcpserver emite o evento Wails `portfolio:changed` com `{source: "mcp", result: ChangeResult}`. O store de portfolio do frontend escuta esse evento e segue o mesmo caminho pós-aporte da UI: recarrega a lista e o resumo, faz o refresh de preço, celebra os `newMilestones` e mostra o toast "Aporte registrado pelo Claude".
+
+## 13. Vendas e importação em lote
+
+### 13.1 Modelo
+`Transaction` ganha dois campos. Não há migração de schema: um `kind` vazio é lido como compra.
+```go
+Kind string `json:"kind"` // "buy" | "sell" ("" = buy, dados antigos)
+Ref  string `json:"ref"`  // id estável da origem (importação); único quando preenchido
+```
+- `Sats` continua **positivo**, e o sinal vem de `Kind`. `PriceBRL` é o preço de compra ou de venda por BTC. `Paid()` é o valor pago na compra e o valor recebido na venda.
+- Venda: `PriceBRL > 0` (venda a preço zero seria um envio, fora de escopo). A cotação USD do dia é resolvida igual à da compra.
+- `TxInput` ganha `Kind` e `Ref`, e a importação ganha `TotalBRL` (alternativa a `PriceBRL`: `price = PricePerBTC(total, sats)`, com erro de arredondamento menor que 1 centavo no valor derivado).
+
+### 13.2 Cálculo (`compute` vira uma simulação cronológica)
+```
+ordenar por (date, compras antes de vendas, created_at)
+para cada tx:
+  compra: held += sats; cost_brl += paid; cost_usd += paid/rate
+  venda:  se sats > held → ErrInsufficient{txID, date}
+          out_brl  = MulDiv(cost_brl, sats, held)      // custo médio baixado
+          realized_brl += paid − out_brl ; cost_brl −= out_brl ; held −= sats
+          (idem USD quando todas as cotações até aqui existem)
+```
+- `Summary` ganha `RealizedPnLBRL`, `RealizedPnLUSD *Cents` (nil se houver USD pendente), `BoughtSats`, `SoldSats` e `SellCount`. `CostBRL`/`CostUSD` passam a ser o custo do saldo e `AvgPrice = cost / held`.
+- Implementação: `replay` (ledger) em `portfolio/summary.go`. Um saldo negativo vira `*BalanceError{SaleID, Date, Missing}`, que a camada Wails mapeia para o código `insufficient_balance`.
+- **Validação global:** `Add`, `Update`, `Delete` e `Import` simulam o estado novo **antes** de gravar. Se algum ponto ficar negativo, o resultado é um `FieldError{"amount", "saldo insuficiente em dd/mm/aaaa: …"}` (venda nova) ou `ErrWouldGoNegative` com a venda afetada (editar/excluir compra).
+- `timeline`: `DaySats` é o líquido do dia (pode ser negativo) e `CumSats` é sempre ≥ 0.
+- **Marcos:** `commit` continua celebrando só o que não está em `celebrated_milestones`, e essa lista nunca encolhe por causa de venda. Ao recuperar um marco, ele já está na lista e não anima de novo.
+
+### 13.3 Importação (`portfolio.Import`)
+```go
+type ImportResult struct {
+    Created, Skipped int
+    Errors      []RowError // {Row, Field, Msg}; não vazio → nada gravado
+    RateWarnings int       // linhas com USD pendente
+    Change      ChangeResult
+}
+func (s *Service) Import(ctx, rows []TxInput) (ImportResult, error)
+```
+1. Faz o parse de todas as linhas e junta os erros por linha (sem parar na primeira). Máximo de 2.000 linhas por chamada.
+2. Pula as linhas cujo `Ref` já existe no cofre ou se repete no próprio lote.
+3. Ordena as novas por data (estável na ordem recebida), simula junto com as existentes e valida o saldo.
+4. **Cotação USD:** usa `usd_brl_rate` da linha quando vier. Senão busca no provider, com **orçamento de 25 dias distintos** por importação e parada no primeiro erro de limite (429). O resto fica pendente e é contado em `RateWarnings`. Mais de 365 dias já fica pendente sem nenhuma requisição (comportamento atual).
+5. Grava uma vez (`commit`) e emite um único `portfolio:changed` com `{source:"mcp", count}`.
+
+### 13.4 MCP
+| Ferramenta | Mudança |
+|---|---|
+| `add_transaction` | Substitui `add_contribution`: `kind` (`buy`/`sell`), `date`, `amount`, `unit`, `price_brl` (venda: > 0), `usd_brl_rate?`, `note?`. Recusa venda acima do saldo da data. `destructiveHint=false` |
+| `import_transactions` | `items[]`: `kind` (`buy`/`sell`), `date`, `amount`, `unit`, `price_brl` **ou** `total_brl`, `usd_brl_rate?`, `note?`, `ref?`; `dry_run?`. Retorna `created`, `skipped`, `errors[]` (linha/campo/mensagem), `rate_warnings` e o resumo |
+| `list_contributions` | Cada item ganha `kind` e `ref`; novo filtro `kind?` |
+| `get_summary` | Ganha `realized_pnl_brl/usd`, `bought_btc`, `sold_btc` e `sell_count` |
+
+- `dry_run: true` valida tudo e devolve o que seria criado ou pulado, sem gravar. As instruções do servidor orientam o Claude a rodar um dry run, mostrar o resultado ao usuário e só então importar.
+- As instruções também orientam a usar um `ref` estável por linha da planilha, para que uma reimportação não duplique nada.
+
+### 13.5 UI
+- **TxForm:** alternância Compra/Venda no topo. Na venda, o rótulo vira "Preço de venda (BRL por BTC)", e um erro de saldo aparece no campo quantidade.
+- **TxList:** badge "Venda" e quantidade com "−" em vermelho suave. A coluna de valor mostra "recebido" na venda.
+- **StatsGrid:** novo card **"Lucro realizado"** (BRL, com USD abaixo), que só aparece quando há venda. "Total investido" passa a se chamar **"Custo do saldo"**.
+- **Gráfico e replay:** a série aceita degraus para baixo.
+- **Evento:** com `count > 1`, o toast diz "N movimentações importadas pelo Claude".

@@ -17,6 +17,7 @@ import (
 const (
 	dateLayout   = "2006-01-02"
 	maxNoteRunes = 280
+	maxRefLen    = 200
 	fxTimeout    = 15 * time.Second
 )
 
@@ -67,25 +68,56 @@ func (s *Service) List() ([]Transaction, error) {
 	return out, nil
 }
 
-// Add validates and stores a new contribution.
+// Add validates and stores a new buy or sale.
 func (s *Service) Add(ctx context.Context, in TxInput) (ChangeResult, error) {
 	tx, err := s.parse(in)
 	if err != nil {
 		return ChangeResult{}, err
 	}
-	warning := s.resolveRate(ctx, &tx, in.Rate)
 	now := s.now().UTC()
 	tx.ID = uuid.Must(uuid.NewV7()).String()
 	tx.CreatedAt, tx.UpdatedAt = now, now
 
-	s.mu.Lock()
-	defer s.mu.Unlock()
+	// fail fast (before fetching the USD rate) on a duplicate ref or a sale
+	// larger than the holdings; checked again below under the lock.
 	st, err := s.store.Load()
 	if err != nil {
 		return ChangeResult{}, err
 	}
+	if err := checkAdd(st, tx); err != nil {
+		return ChangeResult{}, err
+	}
+	warning := s.resolveRate(ctx, &tx, in.Rate)
+
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if st, err = s.store.Load(); err != nil {
+		return ChangeResult{}, err
+	}
+	if err := checkAdd(st, tx); err != nil {
+		return ChangeResult{}, err
+	}
 	st.Transactions = append(st.Transactions, tx)
 	return s.commit(st, tx, warning)
+}
+
+// checkAdd rejects a duplicate ref and a sale the holdings cannot cover.
+func checkAdd(st State, tx Transaction) error {
+	if tx.Ref != "" && slices.ContainsFunc(st.Transactions, func(t Transaction) bool { return t.Ref == tx.Ref }) {
+		return &FieldError{"ref", "já existe uma transação com esta referência"}
+	}
+	return checkBalance(append(slices.Clone(st.Transactions), tx), tx.ID)
+}
+
+// checkBalance replays txs and reports a negative balance. When the failing
+// sale is the one being saved (id), the error points to its amount field.
+func checkBalance(txs []Transaction, id string) error {
+	_, err := replay(txs)
+	var be *BalanceError
+	if errors.As(err, &be) && be.SaleID == id {
+		return &FieldError{"amount", be.Error()}
+	}
+	return err
 }
 
 // Update replaces the editable fields of an existing contribution.
@@ -116,7 +148,7 @@ func (s *Service) Update(ctx context.Context, id string, in TxInput) (ChangeResu
 	default:
 		warning = s.resolveRate(ctx, &upd, "")
 	}
-	upd.ID, upd.CreatedAt, upd.UpdatedAt = old.ID, old.CreatedAt, s.now().UTC()
+	upd.ID, upd.Ref, upd.CreatedAt, upd.UpdatedAt = old.ID, old.Ref, old.CreatedAt, s.now().UTC()
 
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -129,10 +161,14 @@ func (s *Service) Update(ctx context.Context, id string, in TxInput) (ChangeResu
 		return ChangeResult{}, ErrTxNotFound
 	}
 	st.Transactions[idx] = upd
+	if err := checkBalance(st.Transactions, upd.ID); err != nil {
+		return ChangeResult{}, err
+	}
 	return s.commit(st, upd, warning)
 }
 
-// Delete removes a contribution. Celebrated milestones stay celebrated.
+// Delete removes a transaction. Celebrated milestones stay celebrated.
+// Removing a buy that a later sale depends on is refused (BalanceError).
 func (s *Service) Delete(id string) (Summary, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -144,6 +180,9 @@ func (s *Service) Delete(id string) (Summary, error) {
 	st.Transactions = slices.DeleteFunc(st.Transactions, func(t Transaction) bool { return t.ID == id })
 	if len(st.Transactions) == n {
 		return Summary{}, ErrTxNotFound
+	}
+	if _, err := replay(st.Transactions); err != nil {
+		return Summary{}, err
 	}
 	if err := s.store.Save(st); err != nil {
 		return Summary{}, err
@@ -222,6 +261,15 @@ func (s *Service) commit(st State, tx Transaction, warning string) (ChangeResult
 func (s *Service) parse(in TxInput) (Transaction, error) {
 	var tx Transaction
 
+	switch k := strings.ToLower(strings.TrimSpace(in.Kind)); k {
+	case "", KindBuy:
+		tx.Kind = KindBuy
+	case KindSell:
+		tx.Kind = KindSell
+	default:
+		return tx, &FieldError{"kind", "tipo inválido (use compra ou venda)"}
+	}
+
 	day, err := time.Parse(dateLayout, strings.TrimSpace(in.Date))
 	if err != nil {
 		return tx, &FieldError{"date", "data inválida"}
@@ -251,18 +299,41 @@ func (s *Service) parse(in TxInput) (Transaction, error) {
 		return tx, &FieldError{"amount", "a quantidade precisa ser maior que zero"}
 	}
 
-	price := strings.TrimSpace(in.PriceBRL)
-	if price == "" {
-		price = "0"
+	price, total := strings.TrimSpace(in.PriceBRL), strings.TrimSpace(in.TotalBRL)
+	switch {
+	case price != "" && total != "":
+		return tx, &FieldError{"priceBrl", "informe o preço por BTC ou o valor total, não os dois"}
+	case total != "":
+		t, err := money.ParseBRL(total)
+		if err != nil {
+			return tx, &FieldError{"totalBrl", err.Error()}
+		}
+		tx.PriceBRL = money.PricePerBTC(t, tx.Sats)
+	default:
+		if price == "" {
+			price = "0"
+		}
+		if tx.PriceBRL, err = money.ParseBRL(price); err != nil {
+			return tx, &FieldError{"priceBrl", err.Error()}
+		}
 	}
-	if tx.PriceBRL, err = money.ParseBRL(price); err != nil {
-		return tx, &FieldError{"priceBrl", err.Error()}
+	if tx.IsSell() && tx.PriceBRL <= 0 {
+		field := "priceBrl"
+		if total != "" {
+			field = "totalBrl"
+		}
+		return tx, &FieldError{field, "informe o preço de venda"}
 	}
 
 	if r := strings.TrimSpace(in.Rate); r != "" {
 		if _, err := money.ParseRate(r); err != nil {
 			return tx, &FieldError{"rate", err.Error()}
 		}
+	}
+
+	tx.Ref = strings.TrimSpace(in.Ref)
+	if len(tx.Ref) > maxRefLen {
+		return tx, &FieldError{"ref", fmt.Sprintf("máximo de %d caracteres", maxRefLen)}
 	}
 
 	tx.Note = strings.TrimSpace(in.Note)

@@ -1,5 +1,6 @@
 <script lang="ts">
   import Bitcoin from "@lucide/svelte/icons/bitcoin";
+  import HandCoins from "@lucide/svelte/icons/hand-coins";
   import PiggyBank from "@lucide/svelte/icons/piggy-bank";
   import Tag from "@lucide/svelte/icons/tag";
   import TrendingDown from "@lucide/svelte/icons/trending-down";
@@ -15,15 +16,17 @@
   const pnlTone = $derived(s.pnlBrl == null || s.pnlBrl === 0 ? "default" : s.pnlBrl > 0 ? "gain" : "loss");
   const usdNote = $derived(
     s.pendingRateCount > 0
-      ? `${s.pendingRateCount} aporte${s.pendingRateCount > 1 ? "s" : ""} sem cotação USD: valores em dólar incompletos.`
+      ? `${s.pendingRateCount} ${s.pendingRateCount > 1 ? "transações" : "transação"} sem cotação USD: valores em dólar incompletos.`
       : undefined,
   );
+  const sold = $derived(s.sellCount > 0);
+  const realizedTone = $derived(s.realizedBrl === 0 ? "default" : s.realizedBrl > 0 ? "gain" : "loss");
   const noPrice = $derived(!s.hasPrice ? "Clique em Atualizar para buscar a cotação." : undefined);
   const withPct = (v: string, ppm: number | null) => (ppm != null ? `${v}  (${formatPct(ppm, 2, true)})` : v);
 </script>
 
-<!-- 3 cards on top, 2 wider below -->
-<div class="grid grid-cols-6 gap-4 [&>*:nth-child(-n+3)]:col-span-2 [&>*:nth-child(n+4)]:col-span-3">
+<!-- 3 cards on top, 2 wider below (3 + 3 once there are sales) -->
+<div class="grid grid-cols-6 gap-4 {sold ? '[&>*]:col-span-2' : '[&>*:nth-child(-n+3)]:col-span-2 [&>*:nth-child(n+4)]:col-span-3'}">
   <StatCard index={0} icon={Bitcoin} label="Acumulado" value="{formatBTC(s.totalSats)} BTC" sub="{formatSats(s.totalSats)} sats" tone="btc" />
 
   <StatCard index={1} icon={Wallet} label="Valor atual" value={formatBRL(s.valueBrl)} sub={formatUSD(s.valueUsd)} note={noPrice} />
@@ -31,7 +34,7 @@
   <StatCard
     index={2}
     icon={pnlTone === "loss" ? TrendingDown : TrendingUp}
-    label={pnlTone === "loss" ? "Perda" : "Ganho"}
+    label={sold ? (pnlTone === "loss" ? "Perda não realizada" : "Ganho não realizado") : pnlTone === "loss" ? "Perda" : "Ganho"}
     value={withPct(formatSigned(s.pnlBrl, "BRL"), s.pnlBrlPpm)}
     sub={withPct(formatSigned(s.pnlUsd, "USD"), s.pnlUsdPpm)}
     tone={pnlTone}
@@ -44,5 +47,17 @@
     {/if}
   </StatCard>
 
-  <StatCard index={4} icon={PiggyBank} label="Total investido" value={formatBRL(s.costBrl)} sub={formatUSD(s.costUsd)} note={usdNote} />
+  <StatCard index={4} icon={PiggyBank} label={sold ? "Custo do saldo" : "Total investido"} value={formatBRL(s.costBrl)} sub={formatUSD(s.costUsd)} note={usdNote} />
+
+  {#if sold}
+    <StatCard
+      index={5}
+      icon={HandCoins}
+      label="Lucro realizado"
+      value={formatSigned(s.realizedBrl, "BRL")}
+      sub={formatSigned(s.realizedUsd, "USD")}
+      tone={realizedTone}
+      note={s.realizedUsd == null && s.pendingRateCount > 0 ? usdNote : `${s.sellCount} ${s.sellCount > 1 ? "vendas" : "venda"} · ${formatBTC(s.soldSats)} BTC vendidos`}
+    />
+  {/if}
 </div>

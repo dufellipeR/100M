@@ -42,6 +42,10 @@ func classify(err error) ErrorPayload {
 	if errors.As(err, &fe) {
 		return ErrorPayload{Code: "validation", Field: fe.Field, Message: fe.Msg}
 	}
+	var be *portfolio.BalanceError
+	if errors.As(err, &be) {
+		return ErrorPayload{Code: "insufficient_balance", Message: "Não é possível: " + be.Error() + "."}
+	}
 	for _, c := range codes {
 		if errors.Is(err, c.err) {
 			return ErrorPayload{Code: c.code, Message: err.Error()}

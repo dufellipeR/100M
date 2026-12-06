@@ -22,6 +22,7 @@
   const init = (() => {
     const t = editing;
     return {
+      kind: (t?.kind === "sell" ? "sell" : "buy") as "buy" | "sell",
       date: t?.date ?? today,
       unit: (t ? "btc" : defaultUnit) as "btc" | "sats",
       amount: t ? satsToInput(t.sats) : "",
@@ -31,6 +32,7 @@
       pendingRate: t != null && t.usd_brl_rate == null && t.price_brl > 0,
     };
   })();
+  let kind = $state(init.kind);
   let date = $state(init.date);
   let unit = $state(init.unit);
   let amount = $state(init.amount);
@@ -43,6 +45,7 @@
   let errors = $state<Record<string, string>>({});
   let general = $state("");
 
+  const sell = $derived(kind === "sell");
   const oldDay = $derived(Date.parse(today) - Date.parse(date) > 364 * 86_400_000);
 
   // live preview of what this contribution cost: amount × purchase price
@@ -50,7 +53,7 @@
     const sats = parseAmountInput(amount, unit);
     const price = parseBRLInput(priceBrl || "0");
     if (sats == null || sats <= 0 || price == null) return null;
-    return { sats, paid: Math.round((sats * price) / 100_000_000), free: price === 0 };
+    return { sats, paid: Math.round((sats * price) / 100_000_000), free: price === 0 && !sell };
   });
 
   async function submit(e: SubmitEvent) {
@@ -58,7 +61,7 @@
     busy = true;
     errors = {};
     general = "";
-    const input: TxInput = { date, amount, unit, priceBrl: priceBrl || "0", rate, note };
+    const input: TxInput = { kind, date, amount, unit, priceBrl: sell ? priceBrl : priceBrl || "0", totalBrl: "", rate, note, ref: "" };
     try {
       const res = editing ? await portfolio.update(editing.id, input) : await portfolio.add(input);
       onsaved(res);
@@ -72,13 +75,30 @@
   }
 </script>
 
-<Modal title={editing ? "Editar aporte" : "Novo aporte"} {onclose}>
+<Modal title={editing ? (sell ? "Editar venda" : "Editar aporte") : sell ? "Nova venda" : "Novo aporte"} {onclose}>
   <form id="tx-form" class="flex flex-col gap-4" onsubmit={submit}>
+    <div class="grid grid-cols-2 rounded-lg border border-border bg-bg p-0.5 text-sm" role="radiogroup" aria-label="Tipo de transação">
+      {#each [["buy", "Compra"], ["sell", "Venda"]] as [val, lbl] (val)}
+        <button
+          type="button"
+          role="radio"
+          aria-checked={kind === val}
+          class="h-9 rounded-md transition-colors duration-150 {kind === val ? (val === 'sell' ? 'bg-loss/20 font-semibold text-loss' : 'bg-btc font-semibold text-on-btc') : 'text-muted hover:text-text'}"
+          onclick={() => ((kind = val as "buy" | "sell"), (errors = {}))}>{lbl}</button
+        >
+      {/each}
+    </div>
+
     <div class="grid grid-cols-2 gap-4">
-      <Field label="Data da compra" id="tx-date" error={errors.date}>
+      <Field label={sell ? "Data da venda" : "Data da compra"} id="tx-date" error={errors.date}>
         <input id="tx-date" type="date" class={inputClass} bind:value={date} max={today} min="2009-01-03" required aria-invalid={!!errors.date} />
       </Field>
-      <Field label="Preço do BTC na compra (R$)" id="tx-price" error={errors.priceBrl} hint="Cotação de 1 BTC quando você comprou. Use 0 se recebeu de graça.">
+      <Field
+        label={sell ? "Preço do BTC na venda (R$)" : "Preço do BTC na compra (R$)"}
+        id="tx-price"
+        error={errors.priceBrl}
+        hint={sell ? "Cotação de 1 BTC quando você vendeu." : "Cotação de 1 BTC quando você comprou. Use 0 se recebeu de graça."}
+      >
         <input id="tx-price" class="{inputClass} tabular" inputmode="decimal" placeholder="Ex.: 612.345,67" bind:value={priceBrl} aria-invalid={!!errors.priceBrl} autocomplete="off" />
       </Field>
     </div>
@@ -116,6 +136,8 @@
         <span class="text-muted">{formatBTC(preview.sats)} BTC</span>
         {#if preview.free}
           <span class="font-medium text-gain">Recebido de graça</span>
+        {:else if sell}
+          <span>Você recebeu <strong class="text-text">≈ {formatBRL(preview.paid)}</strong></span>
         {:else}
           <span>Você pagou <strong class="text-btc">≈ {formatBRL(preview.paid)}</strong></span>
         {/if}
@@ -138,7 +160,7 @@
             id="tx-rate"
             error={errors.rate}
             hint={oldDay
-              ? "Compras com mais de 1 ano não têm cotação automática no plano gratuito. Informe-a para ver valores em dólar."
+              ? "Transações com mais de 1 ano não têm cotação automática no plano gratuito. Informe-a para ver valores em dólar."
               : "Deixe vazio para buscar automaticamente na CoinGecko."}
           >
             <input id="tx-rate" class={inputClass} inputmode="decimal" placeholder="5,4321" bind:value={rate} aria-invalid={!!errors.rate} autocomplete="off" />
@@ -152,6 +174,6 @@
 
   {#snippet footer()}
     <Button variant="ghost" onclick={onclose}>Cancelar</Button>
-    <Button variant="primary" type="submit" form="tx-form" loading={busy}>{editing ? "Salvar" : "Adicionar aporte"}</Button>
+    <Button variant="primary" type="submit" form="tx-form" loading={busy}>{editing ? "Salvar" : sell ? "Registrar venda" : "Adicionar aporte"}</Button>
   {/snippet}
 </Modal>

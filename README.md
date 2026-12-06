@@ -3,7 +3,8 @@
 Desktop app (Linux e Windows) para acompanhar sua jornada **rumo a 1 bitcoin**, ou à meta que você escolher.
 
 - Progresso em uma moeda que enche como líquido (ou um mosaico de 10.000 células que "cunha" o ₿), com marcos de 1 %, 10 %, 25 %, 50 %, 75 % e 100 % e uma comemoração quando cada um é atingido.
-- Aportes com data, quantidade (BTC ou sats), valor pago em R$ (pode ser 0) e nota. A cotação USD/BRL do dia da compra é buscada automaticamente ou informada à mão.
+- Aportes e **vendas** com data, quantidade (BTC ou sats), preço do BTC em R$ e nota. A cotação USD/BRL do dia é buscada automaticamente ou informada à mão.
+- Vendas pelo **custo médio** (método da Receita Federal): lucro realizado separado do ganho não realizado. O saldo nunca fica negativo.
 - Painel: acumulado, valor atual (R$ e US$), ganho/perda, preço médio, total investido e quanto falta.
 - Gráfico da evolução do acumulado.
 - Cotação da CoinGecko por botão **Atualizar** (sem atualização ao vivo). A saúde da fonte fica sempre visível (🟢 ok · 🟡 desatualizado · 🔴 indisponível).
@@ -23,7 +24,7 @@ Para testar sem tocar no cofre real: `TWENTYONEM_VAULT=/tmp/teste.21m ./bin/twen
 
 ## Integração com o Claude Code (MCP)
 
-Com o 21M **aberto e desbloqueado**, o Claude Code pode consultar o progresso e os aportes e registrar aportes novos. Editar e excluir continuam só no app.
+Com o 21M **aberto e desbloqueado**, o Claude Code pode consultar o progresso e as transações, registrar compras e vendas e importar uma planilha ou extrato inteiro. Editar e excluir continuam só no app.
 
 1. Ative em *Configurações → Integração com o Claude*.
 2. Copie o comando exibido e rode uma vez no terminal. Ele tem este formato:
@@ -31,13 +32,14 @@ Com o 21M **aberto e desbloqueado**, o Claude Code pode consultar o progresso e 
    claude mcp add --transport http --scope user 21m http://127.0.0.1:21210/mcp \
      --header "Authorization: Bearer <token>"
    ```
-3. No Claude Code, peça por exemplo: *"registra um aporte de 50.000 sats hoje, a R$ 600.000 o BTC"* ou *"quanto falta para 1 BTC?"*.
+3. No Claude Code, peça por exemplo: *"registra um aporte de 50.000 sats hoje, a R$ 600.000 o BTC"*, *"vendi 0,01 BTC ontem por R$ 6.500"* ou *"importa as movimentações de ~/Downloads/extrato.xlsx"*.
 
 | Ferramenta | O que faz |
 |---|---|
 | `get_summary` | Progresso, total, custo, preço médio, valor atual, P&L e status do preço |
-| `list_contributions` | Aportes, com filtro `from`/`to` (YYYY-MM-DD) e `limit` |
-| `add_contribution` | Registra um aporte (`date`, `amount`, `unit`, `price_brl` obrigatório, `usd_brl_rate` e `note` opcionais) |
+| `list_contributions` | Compras e vendas, com filtro `kind`, `from`/`to` (YYYY-MM-DD) e `limit` |
+| `add_transaction` | Registra uma compra ou venda (`kind`, `date`, `amount`, `unit`, `price_brl` obrigatório, `usd_brl_rate` e `note` opcionais) |
+| `import_transactions` | Importa até 2.000 linhas de uma vez, tudo ou nada. Aceita `price_brl` ou `total_brl` e tem `dry_run` para pré-visualizar. Linhas com um `ref` já importado são puladas, então reimportar a mesma planilha não duplica nada |
 
 Segurança: o servidor escuta só em `127.0.0.1:21210`, exige o token e recusa requisições de navegador (header `Origin`) ou com `Host` diferente. *Gerar novo token* invalida o anterior; depois disso, rode o comando de novo (`claude mcp remove 21m` antes). Ao ativar, os dados da carteira vão para o contexto do Claude quando ele usa as ferramentas.
 

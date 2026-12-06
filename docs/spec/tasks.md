@@ -80,6 +80,13 @@
 - [x] **T12.5** UI: seção "Integração com o Claude" no `SettingsModal` (toggle com aviso de privacidade, status, comando copiável, gerar novo token). O store de portfolio escuta `portfolio:changed`, com toast e celebração. Validar no preview e no headless Chrome. *(RF-08.2, 08.4, 08.6)*
 - [~] **T12.6** README: como conectar (`claude mcp add --transport http 21m http://127.0.0.1:21210/mcp --header "Authorization: Bearer …"`) e um teste manual de ponta a ponta com o Claude Code.
 
+## Fase 13: Vendas + importação via MCP
+- [x] **T13.1** `portfolio`: `Kind`/`Ref` no modelo, simulação cronológica com custo médio, lucro realizado, validação de saldo em Add/Update/Delete, timeline com líquido do dia + testes (casos: venda parcial, venda total, venda acima do saldo, excluir compra que sustenta venda, USD pendente, marcos não recelebram). *(RF-09.1–09.6)*
+- [x] **T13.2** `portfolio.Import`: parse por linha, dedupe por `ref`, tudo ou nada, orçamento de FX, um commit + testes (lote misto, reimportação idempotente, linha inválida não grava nada, `total_brl`). *(RF-08.7, 08.8)*
+- [x] **T13.3** MCP: `add_transaction` (substitui `add_contribution`), `import_transactions` (com `dry_run`), campos novos em `list_contributions`/`get_summary`, instruções atualizadas + testes. *(RF-09.7)*
+- [x] **T13.4** UI: alternância no TxForm, badge na TxList, card "Lucro realizado", rótulo "Custo do saldo", gráfico e replay com queda, toast de importação. Validar no preview. *(RF-09.1, 09.4–09.6)*
+- [ ] **T13.5** README + bump de versão + `.deb`. Teste manual: importar a planilha real com o Claude (dry run → import → reimport sem duplicar).
+
 ---
 
 ### Status (2026-12-05)
@@ -95,3 +102,4 @@
 - Card "Falta para a meta" removido (2026-12-05).
 - Aporte com mais de ~365 dias: a cotação USD fica pendente até ser digitada manualmente.
 - Repositório git com commits incrementais por fase.
+- Vendas com custo médio; marcos comemoram uma vez; importação em lote via MCP com `ref` + `dry_run`; uma única `add_transaction` (2026-12-05).

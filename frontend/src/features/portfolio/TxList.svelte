@@ -23,12 +23,12 @@
 
 <section class="rise overflow-hidden rounded-2xl border border-border bg-surface" style="--i:6" aria-labelledby="tx-title">
   <div class="flex items-center justify-between px-5 py-4">
-    <h2 id="tx-title" class="text-base font-semibold">Aportes</h2>
+    <h2 id="tx-title" class="text-base font-semibold">Transações</h2>
     <span class="text-xs text-muted">{txs.length} {txs.length === 1 ? "registro" : "registros"}</span>
   </div>
   {#if txs.length === 0}
     <p class="border-t border-border px-5 py-10 text-center text-sm text-muted">
-      Nenhum aporte ainda. Clique em <span class="text-btc">+ Aporte</span> para registrar sua primeira compra de sats.
+      Nenhuma transação ainda. Clique em <span class="text-btc">+ Aporte</span> para registrar sua primeira compra de sats.
     </p>
   {:else}
     <div class="max-h-[420px] overflow-y-auto border-t border-border">
@@ -38,7 +38,7 @@
             <th class="text-left">Data</th>
             <th class="text-right">Quantidade</th>
             <th class="text-right">Preço do BTC</th>
-            <th class="text-right">Pago</th>
+            <th class="text-right">Total</th>
             <th class="text-right">Em dólar</th>
             <th class="text-left">Nota</th>
             <th class="w-24"><span class="sr-only">Ações</span></th>
@@ -46,17 +46,22 @@
         </thead>
         <tbody class="tabular">
           {#each txs as t (t.id)}
-            {@const free = t.price_brl === 0}
+            {@const sell = t.kind === "sell"}
+            {@const free = t.price_brl === 0 && !sell}
+            {@const what = sell ? "venda" : "aporte"}
             {@const usd = usdPaid(t)}
             <tr class="group border-t border-border/70 transition-colors duration-150 hover:bg-surface-2/50 [&>td]:px-5 [&>td]:py-3">
-              <td class="whitespace-nowrap">{formatDate(t.date)}</td>
+              <td class="whitespace-nowrap">
+                {formatDate(t.date)}
+                {#if sell}<span class="ml-1.5 rounded-full bg-loss/15 px-2 py-0.5 text-xs text-loss">venda</span>{/if}
+              </td>
               <td class="text-right whitespace-nowrap">
-                <span class="text-btc">{formatBTC(t.sats)}</span>
+                <span class={sell ? "text-loss" : "text-btc"}>{sell ? "−" : ""}{formatBTC(t.sats)}</span>
                 <span class="block text-xs text-muted">{formatSats(t.sats)} sats</span>
               </td>
               <td class="text-right whitespace-nowrap text-muted">{free ? "—" : formatBRL(t.price_brl)}</td>
               <td class="text-right whitespace-nowrap">
-                {#if free}<span class="rounded-full bg-gain/15 px-2 py-0.5 text-xs text-gain">grátis</span>{:else}{formatBRL(paid(t))}{/if}
+                {#if free}<span class="rounded-full bg-gain/15 px-2 py-0.5 text-xs text-gain">grátis</span>{:else}{formatBRL(paid(t))}<span class="block text-xs text-muted">{sell ? "recebido" : "pago"}</span>{/if}
               </td>
               <td class="text-right whitespace-nowrap">
                 {#if free}
@@ -75,8 +80,8 @@
               <td class="max-w-48 truncate text-muted" title={t.note}>{t.note || ""}</td>
               <td class="text-right whitespace-nowrap">
                 <div class="flex justify-end gap-1 opacity-40 transition-opacity duration-150 group-focus-within:opacity-100 group-hover:opacity-100">
-                  <IconButton label="Editar aporte de {formatDate(t.date)}" class="size-8" onclick={() => onedit(t)}><Pencil size={16} aria-hidden="true" /></IconButton>
-                  <IconButton label="Excluir aporte de {formatDate(t.date)}" tone="danger" class="size-8" onclick={() => ondelete(t)}><Trash size={16} aria-hidden="true" /></IconButton>
+                  <IconButton label="Editar {what} de {formatDate(t.date)}" class="size-8" onclick={() => onedit(t)}><Pencil size={16} aria-hidden="true" /></IconButton>
+                  <IconButton label="Excluir {what} de {formatDate(t.date)}" tone="danger" class="size-8" onclick={() => ondelete(t)}><Trash size={16} aria-hidden="true" /></IconButton>
                 </div>
               </td>
             </tr>

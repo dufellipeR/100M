@@ -39,6 +39,7 @@ type Portfolio interface {
 	List() ([]portfolio.Transaction, error)
 	Summary() (portfolio.Summary, error)
 	Add(ctx context.Context, in portfolio.TxInput) (portfolio.ChangeResult, error)
+	Import(ctx context.Context, rows []portfolio.TxInput, dryRun bool) (portfolio.ImportResult, error)
 }
 
 // Prices reports the price source health.
@@ -46,8 +47,15 @@ type Prices interface {
 	Status() (pricing.Status, error)
 }
 
-// Notifier is called after a contribution is added through MCP.
-type Notifier func(portfolio.ChangeResult)
+// Change describes what MCP saved: the last change result and how many
+// transactions were created (1 for add_transaction, N for an import).
+type Change struct {
+	Result portfolio.ChangeResult
+	Count  int
+}
+
+// Notifier is called after transactions are saved through MCP.
+type Notifier func(Change)
 
 // Status is the server state shown in the settings screen.
 type Status struct {
@@ -114,7 +122,7 @@ func (s *Server) Start(token string) error {
 		Handler:           s.handler,
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       30 * time.Second,
-		WriteTimeout:      60 * time.Second, // add_contribution may fetch the USD rate
+		WriteTimeout:      3 * time.Minute, // imports may fetch up to 25 USD rates
 		IdleTimeout:       2 * time.Minute,
 	}
 	s.srv = srv

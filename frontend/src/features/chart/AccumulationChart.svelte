@@ -22,9 +22,9 @@
 
   // text alternative for screen readers
   const summaryText = $derived.by(() => {
-    if (!timeline.length) return "Nenhum aporte registrado ainda.";
+    if (!timeline.length) return "Nenhuma transação registrada ainda.";
     const last = timeline[timeline.length - 1];
-    return `${timeline.length} dias com aportes, de ${formatDate(timeline[0].date)} a ${formatDate(last.date)}. Acumulado atual: ${formatBTC(last.cumSats)} BTC.`;
+    return `${timeline.length} dias com movimentação, de ${formatDate(timeline[0].date)} a ${formatDate(last.date)}. Acumulado atual: ${formatBTC(last.cumSats)} BTC.`;
   });
 
   const BTC = 100_000_000;
@@ -66,7 +66,12 @@
         axisPointer: { lineStyle: { color: t.btc, opacity: 0.4 } },
         formatter: (params: { data: [string, number, number] }[]) => {
           const [date, cum, day] = params[0].data;
-          const dayLine = day > 0 ? `<div style="color:${t.gain}">+${formatBTC(day)} BTC neste dia</div>` : "";
+          const dayLine =
+            day > 0
+              ? `<div style="color:${t.gain}">+${formatBTC(day)} BTC neste dia</div>`
+              : day < 0
+                ? `<div style="color:${t.loss}">${formatBTC(day)} BTC neste dia</div>`
+                : "";
           return `<div style="font-weight:600;margin-bottom:4px">${formatDate(date)}</div>
             <div><span style="color:${t.btc}">${formatBTC(Math.round(cum * BTC))}</span> BTC</div>
             <div style="color:${t.muted}">${formatSats(Math.round(cum * BTC))} sats</div>${dayLine}`;

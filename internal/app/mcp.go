@@ -10,13 +10,14 @@ import (
 	"twentyonem/internal/modules/vault"
 )
 
-// EventPortfolioChanged tells the frontend that a contribution was added
+// EventPortfolioChanged tells the frontend that transactions were added
 // outside the UI (by Claude, through MCP).
 const EventPortfolioChanged = "portfolio:changed"
 
 // PortfolioChanged is the payload of EventPortfolioChanged.
 type PortfolioChanged struct {
 	Source string                 `json:"source"` // "mcp"
+	Count  int                    `json:"count"`  // transactions created
 	Result portfolio.ChangeResult `json:"result"`
 }
 
@@ -33,7 +34,7 @@ type mcpControl struct {
 }
 
 func newMCPControl(m *Modules, addr string, emit func(PortfolioChanged)) *mcpControl {
-	notify := func(r portfolio.ChangeResult) { emit(PortfolioChanged{Source: "mcp", Result: r}) }
+	notify := func(c mcpserver.Change) { emit(PortfolioChanged{Source: "mcp", Count: c.Count, Result: c.Result}) }
 	return &mcpControl{
 		srv: mcpserver.New(addr, m.Portfolio, m.Pricing, notify),
 		set: m.Settings,

@@ -68,7 +68,8 @@
       } catch {
         return;
       }
-      afterAdd(ev.data.result, "Aporte registrado pelo Claude");
+      const n = ev.data.count;
+      afterAdd(ev.data.result, n > 1 ? `${n} transações importadas pelo Claude` : "Registrado pelo Claude", n > 1);
     });
     return () => {
       off();
@@ -92,7 +93,7 @@
     txFormOpen = false;
     editing = null;
     if (wasEditing) {
-      toasts.push("Aporte atualizado.", "success");
+      toasts.push(res.transaction.kind === "sell" ? "Venda atualizada." : "Aporte atualizado.", "success");
       if (res.rateWarning) toasts.push(res.rateWarning, "info", 9000);
       celebrate(res);
     } else {
@@ -100,10 +101,11 @@
     }
   }
 
-  /** Same follow-up for a new contribution, from the form or from Claude. */
-  function afterAdd(res: ChangeResult, origin: string) {
-    const added = `+${formatBTC(res.transaction.sats)} BTC registrados.`;
-    toasts.push(origin ? `${origin}: ${added}` : added, "success", origin ? 6000 : 4500);
+  /** Same follow-up for a new buy/sale, from the form or from Claude. */
+  function afterAdd(res: ChangeResult, origin: string, batch = false) {
+    const tx = res.transaction;
+    const added = tx.kind === "sell" ? `−${formatBTC(tx.sats)} BTC vendidos.` : `+${formatBTC(tx.sats)} BTC registrados.`;
+    toasts.push(batch ? `${origin}.` : origin ? `${origin}: ${added}` : added, "success", origin ? 6000 : 4500);
     if (res.rateWarning) toasts.push(res.rateWarning, "info", 9000);
     autoRefreshPrice(); // RF-06.1: fresh quote after a new contribution
     celebrate(res);
@@ -128,7 +130,7 @@
     if (!deleting) return;
     try {
       await portfolio.remove(deleting.id);
-      toasts.push("Aporte excluído.", "info");
+      toasts.push(deleting.kind === "sell" ? "Venda excluída." : "Aporte excluído.", "info");
     } catch (err) {
       toasts.push(toAppError(err).message, "error");
     } finally {
@@ -193,9 +195,9 @@
 {/if}
 
 {#if deleting}
-  <Modal title="Excluir aporte?" onclose={() => (deleting = null)}>
+  <Modal title={deleting.kind === "sell" ? "Excluir venda?" : "Excluir aporte?"} onclose={() => (deleting = null)}>
     <p class="text-sm">
-      O aporte de <strong class="text-btc">{formatBTC(deleting.sats)} BTC</strong> em {formatDate(deleting.date)} será removido. Essa ação não pode ser desfeita.
+      {deleting.kind === "sell" ? "A venda" : "O aporte"} de <strong class="text-btc">{formatBTC(deleting.sats)} BTC</strong> em {formatDate(deleting.date)} será removido. Essa ação não pode ser desfeita.
     </p>
     {#snippet footer()}
       <Button variant="ghost" onclick={() => (deleting = null)}>Cancelar</Button>

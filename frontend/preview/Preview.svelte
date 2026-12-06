@@ -27,21 +27,36 @@
 
   let currentView = $state((new URLSearchParams(location.search).get("view") ?? "liquid") as "liquid" | "mosaic");
   const ms = [1, 10, 25, 50, 75, 100];
-  const summary: Summary = {
-    txCount: 2, totalSats: 62_551_300, goalSats: 100_000_000, progressPpm: 625_513,
+  // ?sales=1 adds a sale (average cost: R$ 252.098,60/BTC → realized on 0,1 BTC at R$ 300.000)
+  const sales = !!params.get("sales");
+  const summary: Summary = sales ? {
+    txCount: 3, sellCount: 1, totalSats: 52_551_300, boughtSats: 62_551_300, soldSats: 10_000_000, goalSats: 100_000_000, progressPpm: 525_513,
+    milestones: ms.map((p) => ({ percent: p, reached: p <= 52 })), pendingRateCount: 1,
+    costBrl: 13_248_109, costUsd: null, realizedBrl: 479_014, realizedUsd: null, avgPriceBrl: 25_209_860, avgPriceUsd: null,
+    hasPrice: true, priceAt: new Date().toISOString(), priceBrl: 24_645_100, priceUsd: 4_322_000,
+    valueBrl: 12_951_400, valueUsd: 2_271_265, pnlBrl: -296_709, pnlBrlPpm: -22_400, pnlUsd: null, pnlUsdPpm: null,
+  } : {
+    txCount: 2, sellCount: 0, boughtSats: 62_551_300, soldSats: 0, realizedBrl: 0, realizedUsd: null, totalSats: 62_551_300, goalSats: 100_000_000, progressPpm: 625_513,
     milestones: ms.map((p) => ({ percent: p, reached: p <= 62 })), pendingRateCount: 0,
     costBrl: 15_769_095, costUsd: 2_765_489, avgPriceBrl: 25_209_860, avgPriceUsd: 4_421_154,
     hasPrice: true, priceAt: new Date().toISOString(), priceBrl: 24_645_100, priceUsd: 4_322_000,
     valueBrl: 15_415_830, valueUsd: 2_703_530, pnlBrl: -353_265, pnlBrlPpm: -22_400, pnlUsd: -61_959, pnlUsdPpm: -22_400,
   };
   const txs: Transaction[] = [
-    { id: "1", date: "2026-12-05", sats: 36_231_300, price_brl: 24_200_000, usd_brl_rate: 5_702_100, rate_source: "coingecko", note: "", created_at: "", updated_at: "" },
-    { id: "2", date: "2026-11-20", sats: 26_320_000, price_brl: 26_600_000, usd_brl_rate: null, rate_source: "", note: "DCA", created_at: "", updated_at: "" },
+    ...(sales ? [{ id: "3", kind: "sell", date: "2026-12-05", sats: 10_000_000, price_brl: 30_000_000, usd_brl_rate: null, rate_source: "", note: "realizei lucro", ref: "", created_at: "", updated_at: "" }] : []),
+    { id: "1", date: "2026-12-05", sats: 36_231_300, price_brl: 24_200_000, usd_brl_rate: 5_702_100, rate_source: "coingecko", note: "", kind: "buy", ref: "", created_at: "", updated_at: "" },
+    { id: "2", date: "2026-11-20", sats: 26_320_000, price_brl: 26_600_000, usd_brl_rate: null, rate_source: "", note: "DCA", kind: "buy", ref: "", created_at: "", updated_at: "" },
   ];
-  const timeline: Point[] = [
-    { date: "2026-11-20", daySats: 26_320_000, cumSats: 26_320_000 },
-    { date: "2026-12-05", daySats: 36_231_300, cumSats: 62_551_300 },
-  ];
+  const timeline: Point[] = sales
+    ? [
+        { date: "2026-11-20", daySats: 26_320_000, cumSats: 26_320_000 },
+        { date: "2026-11-28", daySats: 36_231_300, cumSats: 62_551_300 },
+        { date: "2026-12-05", daySats: -10_000_000, cumSats: 52_551_300 },
+      ]
+    : [
+        { date: "2026-11-20", daySats: 26_320_000, cumSats: 26_320_000 },
+        { date: "2026-12-05", daySats: 36_231_300, cumSats: 62_551_300 },
+      ];
 </script>
 
 {#if params.get("screen") === "mcp"}
@@ -62,6 +77,6 @@
   </main>
 </div>
 {#if params.get("modal")}
-  <TxForm defaultUnit="btc" onclose={() => {}} onsaved={() => {}} />
+  <TxForm defaultUnit="btc" editing={params.get("modal") === "sell" ? txs[0] : null} onclose={() => {}} onsaved={() => {}} />
 {/if}
 {/if}

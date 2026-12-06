@@ -37,7 +37,7 @@ App desktop pessoal (Linux + Windows) para **acompanhar e motivar a jornada até
 - **RF-02.3** A quantidade deve ser > 0 e ter no máximo 8 casas decimais em BTC. O valor em BRL deve ser ≥ 0, com 2 casas.
 - **RF-02.4** O valor em USD do aporte usa a **cotação USD/BRL do dia da compra**. Ao salvar, o app tenta buscar essa cotação. Se a busca falhar, ou se a data estiver fora do alcance da API, o usuário pode digitar a cotação manualmente ou deixar pendente. O USD daquele aporte aparece como "—" e é sinalizado.
 - **RF-02.5** Listar, editar e excluir aportes (excluir pede confirmação).
-- **RF-02.6** Não existem saídas, vendas ou envios nesta versão.
+- **RF-02.6** Vendas: ver RF-09. Envios e transferências entre carteiras continuam fora (não mudam o saldo).
 
 ### RF-03 Meta e progresso
 - **RF-03.1** A meta padrão é 1 BTC e pode ser configurada (ex.: 0,1 / 0,5 / 2 BTC).
@@ -88,6 +88,17 @@ App desktop pessoal (Linux + Windows) para **acompanhar e motivar a jornada até
   - `list_contributions`: lista de aportes, com filtro opcional de período e limite.
   - `add_contribution`: registra um aporte com data, quantidade (BTC ou sats), preço do BTC em BRL, cotação USD opcional e nota. Usa as **mesmas validações** do formulário. O preço é **obrigatório**: aporte gratuito exige `"0"` explícito.
 - **RF-08.6** Um aporte registrado pelo MCP **aparece na hora** no app, com toast ("Aporte registrado pelo Claude"), atualização de preço e celebração de marco iguais às de um aporte manual.
+- **RF-08.7** **Importação em lote:** a ferramenta `import_transactions` recebe uma lista de compras e vendas (ex.: o Claude lendo uma planilha de movimentações). A importação é **tudo ou nada**: se uma linha for inválida, nada é gravado e a resposta aponta as linhas com erro. Ela grava o cofre uma vez, gera um único toast ("N movimentações importadas pelo Claude") e no máximo uma celebração.
+- **RF-08.8** **Reimportar sem duplicar:** cada linha pode trazer um `ref`, um identificador estável da origem (ex.: `"binance:123"` ou `"planilha:linha-42"`). Linhas com `ref` já existente são **puladas** e contadas na resposta. Na importação, o preço pode vir como **preço por BTC** ou como **valor total em BRL**; neste caso o app calcula o preço.
+
+### RF-09 Vendas
+- **RF-09.1** Uma transação é **compra** ou **venda**. A venda tem data, quantidade, **preço do BTC em BRL na venda** (> 0), cotação USD opcional e nota. O valor recebido é derivado (quantidade × preço). O formulário e a lista ganham a alternância e o indicador Compra/Venda.
+- **RF-09.2** **Saldo nunca negativo:** em qualquer data, o acumulado não pode ficar abaixo de zero. Uma venda maior que o saldo daquela data é recusada. Editar ou excluir uma compra que deixaria uma venda posterior sem saldo também é recusado, com uma mensagem que aponta a venda afetada.
+- **RF-09.3** **Custo médio** (método da Receita Federal para cripto): a venda baixa o custo pelo preço médio do momento, e o preço médio do que sobra não muda. O cálculo segue a ordem cronológica: por data e, no mesmo dia, **compras antes de vendas** e depois a ordem de registro. Extratos de corretora costumam listar o dia do mais novo para o mais antigo, e essa regra evita recusar um day trade.
+- **RF-09.4** **Lucro realizado** = Σ (valor recebido − custo baixado), em BRL e em USD. Em USD, só aparece quando todas as cotações existem. É exibido em um card próprio do painel.
+- **RF-09.5** O "Total investido" passa a ser o **custo do saldo atual** (custo de aquisição do que você ainda tem). O ganho/perda não realizado continua sendo valor atual − esse custo.
+- **RF-09.6** **Progresso e marcos:** a venda reduz o acumulado e o progresso. Cada marco é comemorado **uma única vez**: ao recuperar um marco perdido, a régua acende de novo, sem animação. O gráfico mostra a queda em degrau, e o replay da evolução também desce.
+- **RF-09.7** **MCP:** `add_contribution` é substituída por uma única **`add_transaction`** com `kind` (`buy`/`sell`). `list_contributions` e `get_summary` passam a incluir o tipo e o lucro realizado.
 
 ## 4. Requisitos não funcionais
 
@@ -105,7 +116,8 @@ App desktop pessoal (Linux + Windows) para **acompanhar e motivar a jornada até
 | RNF-10 | **Testes:** cobertura dos módulos de domínio, crypto e adaptador da API com testes unitários Go. Formatadores do frontend testados com Vitest. |
 
 ## 5. Fora de escopo (v1)
-- Saídas, vendas, envios e cálculo de ganho realizado.
+- Envios/transferências e taxas (as vendas e o lucro realizado entraram no RF-09).
+- Integração direta com APIs de corretoras: a importação é feita pelo Claude via MCP (RF-08.7).
 - Leitura de carteiras ou xpub on-chain.
 - Gráfico de preço de mercado.
 - Recuperação de senha, bloqueio automático e modo privacidade.

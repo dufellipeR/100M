@@ -145,7 +145,7 @@
     <div class="tabular mt-2 h-5 text-sm text-muted" aria-live="off">
       {#if replaying}
         {#if replaying.date}
-          <span class="text-text">{formatDate(replaying.date)}</span> · <span class="text-gain">+{formatBTC(replaying.daySats)} BTC</span>
+          <span class="text-text">{formatDate(replaying.date)}</span> · <span class={replaying.daySats < 0 ? "text-loss" : "text-gain"}>{replaying.daySats < 0 ? "" : "+"}{formatBTC(replaying.daySats)} BTC</span>
         {/if}
       {:else}
         <span class="text-btc">{formatBTC(summary.totalSats)}</span> de {formatBTCShort(summary.goalSats)} BTC

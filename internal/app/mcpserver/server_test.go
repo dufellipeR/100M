@@ -57,11 +57,11 @@ func (a authTransport) RoundTrip(r *http.Request) (*http.Response, error) {
 	return http.DefaultTransport.RoundTrip(r)
 }
 
-func start(t *testing.T) (*Server, *[]portfolio.ChangeResult) {
+func start(t *testing.T) (*Server, *[]Change) {
 	t.Helper()
 	pf := portfolio.New(&memStore{}, nil, goal{}, quote{})
-	var notified []portfolio.ChangeResult
-	s := New(freeAddr(t), pf, prices{}, func(r portfolio.ChangeResult) { notified = append(notified, r) })
+	var notified []Change
+	s := New(freeAddr(t), pf, prices{}, func(c Change) { notified = append(notified, c) })
 	if err := s.Start("secret"); err != nil {
 		t.Fatal(err)
 	}
@@ -153,29 +153,29 @@ func TestTools(t *testing.T) {
 	day := time.Now().AddDate(0, 0, -3).Format(dateLayout)
 
 	// price_brl is mandatory over MCP, even though the form treats "" as free
-	r := call(t, cs, "add_contribution", map[string]any{"date": day, "amount": "0,1", "unit": "btc", "price_brl": " "}, nil)
+	r := call(t, cs, "add_transaction", map[string]any{"kind": "buy", "date": day, "amount": "0,1", "unit": "btc", "price_brl": " "}, nil)
 	if !r.IsError || !strings.Contains(errText(r), "price_brl") {
 		t.Fatalf("missing price must fail: %+v", errText(r))
 	}
-	r = call(t, cs, "add_contribution", map[string]any{"date": day, "amount": "0,1", "unit": "btc"}, nil)
+	r = call(t, cs, "add_transaction", map[string]any{"kind": "buy", "date": day, "amount": "0,1", "unit": "btc"}, nil)
 	if !r.IsError {
 		t.Fatal("schema must require price_brl")
 	}
 	// validation errors come back readable, with the MCP field name
-	r = call(t, cs, "add_contribution", map[string]any{"date": "2999-01-01", "amount": "1", "unit": "sats", "price_brl": "1"}, nil)
+	r = call(t, cs, "add_transaction", map[string]any{"kind": "buy", "date": "2999-01-01", "amount": "1", "unit": "sats", "price_brl": "1"}, nil)
 	if !r.IsError || !strings.HasPrefix(errText(r), "date:") {
 		t.Fatalf("future date: %q", errText(r))
 	}
 
 	var add AddOut
-	r = call(t, cs, "add_contribution", map[string]any{
-		"date": day, "amount": "0,1", "unit": "BTC", "price_brl": "500.000,00", "usd_brl_rate": "5", "note": "via claude",
+	r = call(t, cs, "add_transaction", map[string]any{
+		"kind": "buy", "date": day, "amount": "0,1", "unit": "BTC", "price_brl": "500.000,00", "usd_brl_rate": "5", "note": "via claude",
 	}, &add)
 	if r.IsError {
 		t.Fatal(errText(r))
 	}
-	c := add.Contribution
-	if c.Sats != 10_000_000 || c.PriceBRL != "500000.00" || c.PaidBRL != "50000.00" || c.USDBRLRate == nil || *c.USDBRLRate != "5.000000" {
+	c := add.Transaction
+	if c.Sats != 10_000_000 || c.Kind != "buy" || c.PriceBRL != "500000.00" || c.TotalBRL != "50000.00" || c.USDBRLRate == nil || *c.USDBRLRate != "5.000000" {
 		t.Fatalf("contribution: %+v", c)
 	}
 	if add.Summary.ProgressPercent != "10.0000" || *add.Summary.ValueBRL != "60000.00" || *add.Summary.PnLBRLPercent != "20.0000" {
@@ -185,7 +185,7 @@ func TestTools(t *testing.T) {
 		t.Fatalf("milestones %v, notified %d", add.NewMilestones, len(*notified))
 	}
 
-	call(t, cs, "add_contribution", map[string]any{"date": "2020-01-01", "amount": "1000", "unit": "sats", "price_brl": "0", "usd_brl_rate": "4"}, nil)
+	call(t, cs, "add_transaction", map[string]any{"kind": "buy", "date": "2020-01-01", "amount": "1000", "unit": "sats", "price_brl": "0", "usd_brl_rate": "4"}, nil)
 
 	var sum SummaryOut
 	call(t, cs, "get_summary", map[string]any{}, &sum)
@@ -208,6 +208,73 @@ func TestTools(t *testing.T) {
 	}
 	if r := call(t, cs, "list_contributions", map[string]any{"to": "ontem"}, nil); !r.IsError {
 		t.Fatal("bad date must fail")
+	}
+
+	// sale: over the holdings is refused, a valid one realizes profit
+	r = call(t, cs, "add_transaction", map[string]any{"kind": "sell", "date": day, "amount": "1", "unit": "btc", "price_brl": "600000", "usd_brl_rate": "5"}, nil)
+	if !r.IsError || !strings.Contains(errText(r), "saldo insuficiente") {
+		t.Fatalf("oversell: %q", errText(r))
+	}
+	r = call(t, cs, "add_transaction", map[string]any{"kind": "swap", "date": day, "amount": "1", "unit": "btc", "price_brl": "1"}, nil)
+	if !r.IsError {
+		t.Fatal("bad kind must fail")
+	}
+	call(t, cs, "add_transaction", map[string]any{"kind": "sell", "date": day, "amount": "0,05", "unit": "btc", "price_brl": "600000", "usd_brl_rate": "5"}, &add)
+	if add.Transaction.Kind != "sell" || add.Summary.RealizedBRL != "5002.50" || add.Summary.SellCount != 1 || add.Summary.SoldBTC != "0.05000000" {
+		t.Fatalf("sale: %+v", add)
+	}
+	call(t, cs, "list_contributions", map[string]any{"kind": "sell"}, &list)
+	if list.Total != 1 || list.Contributions[0].TotalBRL != "30000.00" {
+		t.Fatalf("list sells: %+v", list)
+	}
+}
+
+func TestImportTool(t *testing.T) {
+	s, notified := start(t)
+	cs := connect(t, s, "secret")
+	items := []map[string]any{
+		{"kind": "buy", "date": "2025-01-10", "amount": "0,2", "unit": "btc", "total_brl": "100.000,00", "usd_brl_rate": "6", "ref": "sheet:2"},
+		{"kind": "sell", "date": "2025-02-10", "amount": "0,05", "unit": "btc", "price_brl": "600000", "usd_brl_rate": "6", "ref": "sheet:3"},
+	}
+
+	var out ImportOut
+	call(t, cs, "import_transactions", map[string]any{"items": items, "dry_run": true}, &out)
+	if !out.DryRun || out.Saved || out.Created != 2 || out.Summary == nil || out.Summary.TotalBTC != "0.15000000" || len(*notified) != 0 {
+		t.Fatalf("dry run: %+v", out)
+	}
+
+	call(t, cs, "import_transactions", map[string]any{"items": items}, &out)
+	if !out.Saved || out.Created != 2 || out.Summary.RealizedBRL != "5000.00" || len(*notified) != 1 || (*notified)[0].Count != 2 {
+		t.Fatalf("import: %+v / %d", out, len(*notified))
+	}
+
+	call(t, cs, "import_transactions", map[string]any{"items": items}, &out)
+	if out.Created != 0 || out.Skipped != 2 || len(out.SkippedRefs) != 2 {
+		t.Fatalf("reimport: %+v", out)
+	}
+
+	// row errors: nothing saved, fields named as in the tool schema
+	bad := []map[string]any{
+		{"kind": "buy", "date": "2025-03-01", "amount": "1", "unit": "sats", "price_brl": "1", "total_brl": "1"},
+		{"kind": "buy", "date": "2025-03-01", "amount": "1", "unit": "sats"},
+		{"kind": "sell", "date": "2025-03-01", "amount": "9", "unit": "btc", "price_brl": "1"},
+	}
+	call(t, cs, "import_transactions", map[string]any{"items": bad}, &out)
+	if out.Saved || len(out.Errors) != 1 || out.Errors[0].Row != 2 || out.Errors[0].Field != "price_brl" {
+		t.Fatalf("missing price: %+v", out.Errors)
+	}
+	call(t, cs, "import_transactions", map[string]any{"items": []map[string]any{bad[0], bad[2]}}, &out)
+	if out.Saved || len(out.Errors) != 1 || out.Errors[0].Row != 1 || out.Errors[0].Field != "price_brl" {
+		t.Fatalf("price and total: %+v", out.Errors)
+	}
+	call(t, cs, "import_transactions", map[string]any{"items": []map[string]any{bad[2]}}, &out)
+	if out.Saved || len(out.Errors) != 1 || out.Errors[0].Field != "amount" {
+		t.Fatalf("oversell: %+v", out.Errors)
+	}
+	var sum SummaryOut
+	call(t, cs, "get_summary", map[string]any{}, &sum)
+	if sum.TxCount != 2 {
+		t.Fatalf("nothing else may be saved: %+v", sum)
 	}
 }
 

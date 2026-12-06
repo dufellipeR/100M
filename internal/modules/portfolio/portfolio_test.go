@@ -204,7 +204,7 @@ func TestCompute(t *testing.T) {
 	}
 	q := &Quote{BTCBRL: 60_000_000, BTCUSD: 11_000_000, FetchedAt: time.Now()} // R$ 600k, US$ 110k
 
-	s := compute(txs, money.Sats(money.SatsPerBTC), q)
+	s := mustCompute(t, txs, money.Sats(money.SatsPerBTC), q)
 
 	if s.TotalSats != 25_000_000 || s.ProgressPPM != 250_000 {
 		t.Fatalf("progress: %+v", s)
@@ -226,17 +226,17 @@ func TestCompute(t *testing.T) {
 	}
 
 	// no price → no value numbers, still progress
-	s = compute(txs, money.Sats(money.SatsPerBTC), nil)
+	s = mustCompute(t, txs, money.Sats(money.SatsPerBTC), nil)
 	if s.HasPrice || s.ValueBRL != nil || s.TotalSats == 0 {
 		t.Fatalf("no-price summary: %+v", s)
 	}
 	// only free sats → no pnl %
-	s = compute(txs[2:], money.Sats(money.SatsPerBTC), q)
+	s = mustCompute(t, txs[2:], money.Sats(money.SatsPerBTC), q)
 	if s.PnLBRLPPM != nil || *s.PnLBRL != 3_000_000 || *s.AvgPriceBRL != 0 {
 		t.Fatalf("free sats: %+v", s)
 	}
 	// over the goal
-	s = compute(append(txs, Transaction{Date: "2025-04-01", Sats: 100_000_000}), money.Sats(money.SatsPerBTC), q)
+	s = mustCompute(t, append(txs, Transaction{Date: "2025-04-01", Sats: 100_000_000}), money.Sats(money.SatsPerBTC), q)
 	if s.ProgressPPM != 1_250_000 {
 		t.Fatalf("over goal: %+v", s)
 	}
@@ -267,4 +267,13 @@ func TestListOrder(t *testing.T) {
 	if len(l) != 2 || l[0].Date != "2025-06-01" {
 		t.Fatalf("got %+v", l)
 	}
+}
+
+func mustCompute(t *testing.T, txs []Transaction, goal money.Sats, q *Quote) Summary {
+	t.Helper()
+	s, err := compute(txs, goal, q)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return s
 }
