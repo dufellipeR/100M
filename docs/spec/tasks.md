@@ -85,7 +85,7 @@
 - [x] **T13.2** `portfolio.Import`: parse por linha, dedupe por `ref`, tudo ou nada, orçamento de FX, um commit + testes (lote misto, reimportação idempotente, linha inválida não grava nada, `total_brl`). *(RF-08.7, 08.8)*
 - [x] **T13.3** MCP: `add_transaction` (substitui `add_contribution`), `import_transactions` (com `dry_run`), campos novos em `list_contributions`/`get_summary`, instruções atualizadas + testes. *(RF-09.7)*
 - [x] **T13.4** UI: alternância no TxForm, badge na TxList, card "Lucro realizado", rótulo "Custo do saldo", gráfico e replay com queda, toast de importação. Validar no preview. *(RF-09.1, 09.4–09.6)*
-- [ ] **T13.5** README + bump de versão + `.deb`. Teste manual: importar a planilha real com o Claude (dry run → import → reimport sem duplicar).
+- [~] **T13.5** README + bump de versão + `.deb`. Teste manual: importar a planilha real com o Claude (dry run → import → reimport sem duplicar).
 
 ---
 
@@ -93,6 +93,7 @@
 - `[x]` feito e testado (Go: `go test -race ./...` · Front: `vitest` + `svelte-check` sem erros).
 - **Pendente de validação manual:** rodar o app e revisar o visual (ponto de ajuste da T8.3). O WebKitGTK não abre dentro do ambiente isolado do assistente.
 - `[~]` **T11.2:** `bin/twentyonem.exe` compila a partir do Linux. Falta gerar o instalador NSIS (`makensis` ou CI) e testar em uma máquina Windows.
+- `[~]` **T13.5:** README, versão 0.4.0 e `.deb` feitos. Falta importar a planilha real com o Claude (dry run → import → reimport).
 - `[~]` **T12.6:** README feito. Falta o teste manual de ponta a ponta com o Claude Code no app real (a janela não abre no ambiente do assistente). Os testes Go cobrem o fluxo com o cliente MCP oficial.
 - `[~]` **T11.3:** workflow escrito em `.github/workflows/ci.yml`, ainda não executado (o repositório não tem remoto).
 
