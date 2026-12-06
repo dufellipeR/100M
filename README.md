@@ -1,15 +1,38 @@
 # 21M
 
-Desktop app (Linux e Windows) para acompanhar sua jornada **rumo a 1 bitcoin**, ou à meta que você escolher.
+[![ci](https://github.com/dufellipeR/100M/actions/workflows/ci.yml/badge.svg)](https://github.com/dufellipeR/100M/actions/workflows/ci.yml)
+![versão](https://img.shields.io/badge/vers%C3%A3o-0.4.0-f7931a)
+![plataformas](https://img.shields.io/badge/plataformas-Linux%20%7C%20Windows-informational)
+![Go](https://img.shields.io/badge/Go-1.26%2B-00ADD8?logo=go&logoColor=white)
+[![licença: MIT](https://img.shields.io/badge/licen%C3%A7a-MIT-green)](LICENSE)
 
-- Progresso em uma moeda que enche como líquido (ou um mosaico de 10.000 células que "cunha" o ₿), com marcos de 1 %, 10 %, 25 %, 50 %, 75 % e 100 % e uma comemoração quando cada um é atingido.
-- Aportes e **vendas** com data, quantidade (BTC ou sats), preço do BTC em R$ e nota. A cotação USD/BRL do dia é buscada automaticamente ou informada à mão.
-- Vendas pelo **custo médio** (método da Receita Federal): lucro realizado separado do ganho não realizado. O saldo nunca fica negativo.
-- Painel: acumulado, valor atual (R$ e US$), ganho/perda, preço médio, total investido e quanto falta.
-- Gráfico da evolução do acumulado.
-- Cotação da CoinGecko por botão **Atualizar** (sem atualização ao vivo). A saúde da fonte fica sempre visível (🟢 ok · 🟡 desatualizado · 🔴 indisponível).
+Desktop app (Linux e Windows) para acompanhar sua jornada **rumo a 1 bitcoin**, ou à meta que você escolher. Local, criptografado e sem conta: seus dados ficam só no seu computador.
+
+![Painel do 21M com a moeda enchendo, os indicadores e a evolução do acumulado](docs/screenshots/dashboard.png)
+
+<sub>Dados fictícios.</sub>
+
+## Funcionalidades
+
+- **Progresso visual:** uma moeda que enche como líquido ou um mosaico de 10.000 quadradinhos que "cunha" o ₿. Os marcos de 1 %, 10 %, 25 %, 50 %, 75 % e 100 % ganham uma comemoração quando são atingidos.
+- **Compras e vendas** com data, quantidade (BTC ou sats), preço do BTC em R$ e nota. A cotação USD/BRL do dia é buscada sozinha ou informada à mão.
+- **Custo médio** (método da Receita Federal): o lucro realizado nas vendas aparece separado do ganho não realizado, e o saldo nunca fica negativo.
+- **Painel:** acumulado, valor atual (R$ e US$), ganho ou perda, preço médio, custo do saldo (o total investido, enquanto não houver vendas) e lucro realizado.
+- **Gráfico** da evolução do acumulado, com os marcos da meta.
+- **Cotação da CoinGecko** pelo botão *Atualizar*, sem atualização ao vivo. A saúde da fonte fica sempre visível (🟢 ok · 🟡 desatualizado · 🔴 indisponível).
 - **Tudo criptografado em repouso** (Argon2id + XChaCha20-Poly1305). Sem a senha, nada abre.
-- **Integração com o Claude Code (MCP, opcional):** o Claude consulta a carteira e registra aportes novos.
+- **Integração com o Claude Code (MCP, opcional):** o Claude consulta a carteira, registra compras e vendas e importa um extrato ou uma planilha inteira de uma vez.
+
+<table>
+  <tr>
+    <td><img src="docs/screenshots/mosaico.png" alt="Progresso no modo mosaico" /></td>
+    <td><img src="docs/screenshots/novo-aporte.png" alt="Formulário de novo aporte, com compra e venda" /></td>
+  </tr>
+  <tr>
+    <td align="center"><sub>Modo mosaico: cada quadradinho vale 10.000 sats</sub></td>
+    <td align="center"><sub>Registro de compra ou venda</sub></td>
+  </tr>
+</table>
 
 > ⚠️ **Não existe recuperação de senha.** Se esquecer a senha, os dados não podem ser recuperados. Faça backups em *Configurações → Exportar*: o backup continua criptografado.
 
@@ -27,6 +50,9 @@ Para testar sem tocar no cofre real: `TWENTYONEM_VAULT=/tmp/teste.21m ./bin/twen
 Com o 21M **aberto e desbloqueado**, o Claude Code pode consultar o progresso e as transações, registrar compras e vendas e importar uma planilha ou extrato inteiro. Editar e excluir continuam só no app.
 
 1. Ative em *Configurações → Integração com o Claude*.
+
+   <img src="docs/screenshots/mcp.png" alt="Configuração da integração com o Claude" width="560" />
+
 2. Copie o comando exibido e rode uma vez no terminal. Ele tem este formato:
    ```bash
    claude mcp add --transport http --scope user 21m http://127.0.0.1:21210/mcp \
@@ -45,7 +71,7 @@ Segurança: o servidor escuta só em `127.0.0.1:21210`, exige o token e recusa r
 
 ## Desenvolvimento
 
-Requisitos: Go 1.27+, Node 22+, CLI do Wails v3 (`go install github.com/wailsapp/wails/v3/cmd/wails3@v3.1.0`).
+Requisitos: Go 1.26+, Node 22+, CLI do Wails v3 (`go install github.com/wailsapp/wails/v3/cmd/wails3@v3.1.0`).
 No Linux: `sudo apt install libgtk-4-dev libwebkitgtk-6.0-dev libsoup-3.0-dev pkg-config build-essential`.
 
 ```bash
@@ -90,3 +116,7 @@ frontend/src/
 ```
 
 Especificação completa em [`docs/spec/`](docs/spec/).
+
+## Licença
+
+[MIT](LICENSE) © 2026 Eduardo Ribeiro
