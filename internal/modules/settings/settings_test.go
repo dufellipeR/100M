@@ -56,3 +56,27 @@ func TestSetters(t *testing.T) {
 		t.Fatal("earlier settings lost")
 	}
 }
+
+func TestMCP(t *testing.T) {
+	m := &memStore{}
+	s := New(m)
+	if got, _ := s.Get(); got.MCPEnabled || got.MCPToken != "" {
+		t.Fatalf("mcp must start off: %+v", got)
+	}
+	on, err := s.SetMCPEnabled(true)
+	if err != nil || !on.MCPEnabled || len(on.MCPToken) != 43 {
+		t.Fatalf("enable: %+v %v", on, err)
+	}
+	off, _ := s.SetMCPEnabled(false)
+	if off.MCPEnabled || off.MCPToken != on.MCPToken {
+		t.Fatalf("disable must keep the token: %+v", off)
+	}
+	again, _ := s.SetMCPEnabled(true)
+	if again.MCPToken != on.MCPToken {
+		t.Fatal("re-enable must keep the token")
+	}
+	rot, _ := s.RotateMCPToken()
+	if rot.MCPToken == on.MCPToken || len(rot.MCPToken) != 43 {
+		t.Fatalf("rotate: %q", rot.MCPToken)
+	}
+}

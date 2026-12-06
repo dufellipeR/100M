@@ -254,3 +254,59 @@ type Status struct {
 | CoinGecko muda o formato ou passa a exigir chave | Validação estrita + estado `unavailable` visível + interface `Provider` para trocar de fonte. |
 | Esquecer a senha | Aviso explícito na criação. Decisão consciente: sem recuperação. |
 | Arquivo corrompido em queda de energia | Gravação atômica + `.bak`. |
+| MCP exposto a outro processo local ou site | Loopback + token bearer + bloqueio de `Origin`/`Host` + opt-in. Só registra aportes novos (sem editar ou excluir). |
+| Dados financeiros vão para o contexto do Claude | Opt-in explícito, com o aviso exibido no toggle. |
+
+## 12. Servidor MCP (integração com o Claude Code)
+
+### 12.1 Topologia
+```
+Claude Code ──HTTP (Streamable HTTP, MCP)──▶ 127.0.0.1:21210/mcp
+                Authorization: Bearer <token>        │
+                                                     ▼
+                              App 21M (processo Wails, cofre desbloqueado)
+                              internal/app/mcpserver ──▶ portfolio.Service / pricing.Service
+                                                     └─▶ evento Wails "portfolio:changed" ─▶ frontend
+```
+- O servidor roda **dentro do processo do app**, porque é ele quem tem a chave e o payload decifrado em memória. Um processo separado gravando no `vault.21m` seria sobrescrito no próximo save do app.
+- Transporte **Streamable HTTP**, que o Claude Code suporta nativamente (`claude mcp add --transport http`). Isso dispensa um binário-ponte stdio: é um processo e um ponto de falha a menos.
+- SDK: `github.com/modelcontextprotocol/go-sdk` v1.9.0 (oficial), em modo **stateless** (sem sessão: cada requisição é independente, o que basta para ferramentas sem notificações).
+
+### 12.2 Onde fica o código
+- `internal/app/mcpserver/` é uma camada **fina**, no mesmo papel de `internal/app/services`: define as ferramentas, traduz os argumentos para `portfolio.TxInput` e chama os serviços. Não tem regra de negócio.
+- `settings` ganha `MCPEnabled bool` e `MCPToken string` (persistidos na seção `settings` do vault), além de `SetMCPEnabled` e `RotateMCPToken`. Desligar mantém o token, então religar não exige reconfigurar o Claude Code.
+- `internal/app/mcp.go` (`mcpControl.Sync`) liga ou desliga o servidor conforme cofre + settings. O `VaultService` chama `Sync` depois de criar, desbloquear, importar, bloquear e no shutdown.
+- `SettingsService` (Wails) ganha `MCPStatus()` (ligado, porta, escutando ou erro, comando de instalação), `SetMCPEnabled(bool)` e `RotateMCPToken()`.
+
+### 12.3 Ciclo de vida
+| Evento | Ação |
+|---|---|
+| Cofre desbloqueado e `MCPEnabled` | `Start()`: abre o listener em `127.0.0.1:21210` |
+| Toggle ligado/desligado | `Start()` / `Stop()` |
+| Token rotacionado | Troca o token em memória. As requisições com o token antigo passam a receber 401 |
+| Cofre bloqueado / app fechado | `Stop()` (shutdown gracioso, 2 s) |
+| Porta ocupada | O status mostra "porta 21210 em uso" na tela de configurações. O app segue normalmente |
+
+Porta fixa `21210` na v1, para o comando `claude mcp add` não mudar a cada execução.
+
+### 12.4 Segurança
+- Bind **só em loopback** (`127.0.0.1`), nunca em `0.0.0.0`.
+- Token de 32 bytes aleatórios (`crypto/rand`, base64url) com comparação em tempo constante. Sem token ou com token errado, a resposta é 401.
+- **Proteção contra DNS rebinding:** a requisição é rejeitada se o `Host` não for `127.0.0.1:21210`/`localhost:21210` ou se vier um header `Origin`. O Claude Code não envia `Origin`; navegadores enviam.
+- Limite de corpo (64 KiB) e timeouts de leitura e escrita.
+- Na tela, o comando aparece com o token mascarado; o botão Copiar leva o comando completo.
+- Ferramentas anotadas: `get_summary` e `list_contributions` com `readOnlyHint`, `add_contribution` com `destructiveHint=false`. O Claude Code pede permissão ao usuário antes de cada chamada, a menos que ele libere.
+- Nada do vault é logado.
+
+### 12.5 Ferramentas (contrato)
+| Ferramenta | Entrada | Saída |
+|---|---|---|
+| `get_summary` | — | Resumo + status do preço (`ok` / `stale` / `unavailable`). Sats como inteiro; BTC e moedas como string decimal exata (`"0.10000000"`, `"60000.00"`); percentuais com 4 casas |
+| `list_contributions` | `from?`, `to?` (YYYY-MM-DD), `limit?` (padrão 50, máximo 500) | Aportes do mais recente para o mais antigo: `id`, `date`, `sats`, `priceBrl`, `paidBrl`, `usdBrlRate`, `note` |
+| `add_contribution` | `date` (YYYY-MM-DD), `amount` (string), `unit` (`btc`/`sats`), `price_brl` (string, **obrigatório**), `usd_brl_rate?`, `note?` | `ChangeResult`: o aporte criado, o resumo novo, `newMilestones` e `rateWarning` |
+
+- Números entram como **string**, para manter a precisão (RNF-04), e passam pelo mesmo `parse` do formulário: aceita `0,001` ou `0.001`. Um `FieldError` volta como erro de ferramenta legível (`isError: true`, mensagem em pt-BR com o campo).
+- O MCP **não** usa o padrão "preço vazio = gratuito" do formulário. `price_brl` é obrigatório no schema, para o Claude não registrar um aporte gratuito por engano.
+
+### 12.6 Atualização da UI
+Depois de um `add_contribution` bem-sucedido, o mcpserver emite o evento Wails `portfolio:changed` com `{source: "mcp", result: ChangeResult}`. O store de portfolio do frontend escuta esse evento e segue o mesmo caminho pós-aporte da UI: recarrega a lista e o resumo, faz o refresh de preço, celebra os `newMilestones` e mostra o toast "Aporte registrado pelo Claude".

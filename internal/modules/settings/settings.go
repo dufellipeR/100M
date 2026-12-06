@@ -3,6 +3,8 @@
 package settings
 
 import (
+	"crypto/rand"
+	"encoding/base64"
 	"errors"
 	"strings"
 	"sync"
@@ -38,6 +40,8 @@ type Settings struct {
 	InputUnit       string     `json:"inputUnit"`
 	ProgressView    string     `json:"progressView"`
 	CoinGeckoAPIKey string     `json:"coingeckoApiKey"`
+	MCPEnabled      bool       `json:"mcpEnabled"`
+	MCPToken        string     `json:"mcpToken"` // bearer token of the local MCP server
 }
 
 func (s Settings) withDefaults() Settings {
@@ -138,4 +142,27 @@ func (s *Service) update(fn func(*Settings)) (Settings, error) {
 		return Settings{}, err
 	}
 	return st.withDefaults(), nil
+}
+
+// SetMCPEnabled turns the local MCP server on or off. The first activation
+// generates the access token.
+func (s *Service) SetMCPEnabled(on bool) (Settings, error) {
+	return s.update(func(st *Settings) {
+		st.MCPEnabled = on
+		if on && st.MCPToken == "" {
+			st.MCPToken = newToken()
+		}
+	})
+}
+
+// RotateMCPToken replaces the MCP access token, invalidating the old one.
+func (s *Service) RotateMCPToken() (Settings, error) {
+	return s.update(func(st *Settings) { st.MCPToken = newToken() })
+}
+
+// newToken returns 32 random bytes, base64url encoded.
+func newToken() string {
+	b := make([]byte, 32)
+	_, _ = rand.Read(b) // never fails (crypto/rand panics on failure)
+	return base64.RawURLEncoding.EncodeToString(b)
 }

@@ -78,6 +78,17 @@ App desktop pessoal (Linux + Windows) para **acompanhar e motivar a jornada até
 ### RF-07 Configurações
 - Meta, chave da CoinGecko, unidade padrão de entrada (BTC ou sats), trocar senha, exportar e importar.
 
+### RF-08 Integração com o Claude (MCP)
+- **RF-08.1** O 21M expõe um servidor **MCP** local para o **Claude Code** consultar a carteira e **registrar aportes novos**. Editar e excluir ficam fora: continuam só na UI.
+- **RF-08.2** **Opt-in:** o servidor vem desligado. Um toggle em Configurações → "Integração com o Claude" o liga, e a escolha fica salva no vault.
+- **RF-08.3** O MCP só responde com o **app aberto e o cofre desbloqueado**. Bloquear o cofre ou fechar o app derruba o servidor. A senha nunca sai do app.
+- **RF-08.4** **Acesso protegido:** o servidor escuta só em `127.0.0.1` e exige um token secreto gerado pelo app. A tela de configurações mostra o comando `claude mcp add …` pronto para copiar e um botão para **gerar um novo token**, que invalida o anterior.
+- **RF-08.5** **Ferramentas:**
+  - `get_summary`: progresso rumo à meta, total em sats, custo, preço médio, valor atual, P&L e status do preço.
+  - `list_contributions`: lista de aportes, com filtro opcional de período e limite.
+  - `add_contribution`: registra um aporte com data, quantidade (BTC ou sats), preço do BTC em BRL, cotação USD opcional e nota. Usa as **mesmas validações** do formulário. O preço é **obrigatório**: aporte gratuito exige `"0"` explícito.
+- **RF-08.6** Um aporte registrado pelo MCP **aparece na hora** no app, com toast ("Aporte registrado pelo Claude"), atualização de preço e celebração de marco iguais às de um aporte manual.
+
 ## 4. Requisitos não funcionais
 
 | ID | Requisito |

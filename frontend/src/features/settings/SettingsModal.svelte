@@ -7,6 +7,7 @@
   import Modal from "$shared/ui/Modal.svelte";
   import { inputClass } from "$shared/ui/input";
   import { toasts } from "$shared/ui/toast.svelte";
+  import McpSettings from "./McpSettings.svelte";
   import { settings } from "./store.svelte";
 
   interface Props {
@@ -115,6 +116,10 @@
         </div>
         <Button type="submit" loading={savingKey} class={keyError ? "mb-[22px]" : ""}>Salvar</Button>
       </form>
+    </section>
+
+    <section class="py-6">
+      <McpSettings />
     </section>
 
     <section class="pt-6">

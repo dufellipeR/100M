@@ -1,5 +1,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
+  import { Events } from "@wailsio/runtime";
+  import { PortfolioChanged } from "../../bindings/events";
   import Lock from "@lucide/svelte/icons/lock";
   import Plus from "@lucide/svelte/icons/plus";
   import Settings from "@lucide/svelte/icons/settings";
@@ -58,7 +60,18 @@
 
   onMount(() => {
     loadAll();
+    // RF-08.6: a contribution registered by Claude (MCP) shows up right away
+    const off = Events.On(PortfolioChanged, async (ev) => {
+      if (!ready) return;
+      try {
+        await portfolio.loadAll();
+      } catch {
+        return;
+      }
+      afterAdd(ev.data.result, "Aporte registrado pelo Claude");
+    });
     return () => {
+      off();
       portfolio.reset();
       pricing.reset();
       settings.reset();
@@ -78,9 +91,25 @@
     const wasEditing = editing != null;
     txFormOpen = false;
     editing = null;
-    toasts.push(wasEditing ? "Aporte atualizado." : `+${formatBTC(res.transaction.sats)} BTC registrados.`, "success");
+    if (wasEditing) {
+      toasts.push("Aporte atualizado.", "success");
+      if (res.rateWarning) toasts.push(res.rateWarning, "info", 9000);
+      celebrate(res);
+    } else {
+      afterAdd(res, "");
+    }
+  }
+
+  /** Same follow-up for a new contribution, from the form or from Claude. */
+  function afterAdd(res: ChangeResult, origin: string) {
+    const added = `+${formatBTC(res.transaction.sats)} BTC registrados.`;
+    toasts.push(origin ? `${origin}: ${added}` : added, "success", origin ? 6000 : 4500);
     if (res.rateWarning) toasts.push(res.rateWarning, "info", 9000);
-    if (!wasEditing) autoRefreshPrice(); // RF-06.1: fresh quote after a new contribution
+    autoRefreshPrice(); // RF-06.1: fresh quote after a new contribution
+    celebrate(res);
+  }
+
+  function celebrate(res: ChangeResult) {
     const fresh = res.newMilestones ?? [];
     if (fresh.length) {
       const top = Math.max(...fresh);

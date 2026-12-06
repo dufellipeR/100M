@@ -8,6 +8,7 @@ import (
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 
+	"twentyonem/internal/app/mcpserver"
 	"twentyonem/internal/app/services"
 	"twentyonem/internal/modules/portfolio"
 	"twentyonem/internal/modules/pricing"
@@ -71,15 +72,18 @@ func New(assets fs.FS) (*App, error) {
 		return nil, err
 	}
 	m := Wire(v, nil)
+	mc := newMCPControl(m, mcpserver.DefaultAddr, func(ev PortfolioChanged) {
+		application.Get().Event.Emit(EventPortfolioChanged, ev)
+	})
 
 	wa := application.New(application.Options{
 		Name:        "21M",
 		Description: "Sua jornada rumo a 1 bitcoin",
 		Services: []application.Service{
-			application.NewService(&services.VaultService{V: m.Vault}),
+			application.NewService(&services.VaultService{V: m.Vault, OnChange: mc.Sync}),
 			application.NewService(&services.PortfolioService{P: m.Portfolio}),
 			application.NewService(&services.PricingService{P: m.Pricing}),
-			application.NewService(&services.SettingsService{S: m.Settings, P: m.Portfolio}),
+			application.NewService(&services.SettingsService{S: m.Settings, P: m.Portfolio, MCP: mc}),
 		},
 		MarshalError: marshalError,
 		// On Wayland the window's app_id comes from these; GNOME matches it to

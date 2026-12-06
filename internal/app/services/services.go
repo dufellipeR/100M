@@ -17,8 +17,19 @@ const vaultFilter = "*.21m"
 
 // --- Vault ----------------------------------------------------------------
 
-// VaultService exposes vault lifecycle, export and import.
-type VaultService struct{ V *vault.Vault }
+// VaultService exposes vault lifecycle, export and import. OnChange, when
+// set, runs after the vault opens or closes (it keeps the MCP server in step).
+type VaultService struct {
+	V        *vault.Vault
+	OnChange func()
+}
+
+func (s *VaultService) changed(err error) error {
+	if err == nil && s.OnChange != nil {
+		s.OnChange()
+	}
+	return err
+}
 
 // Exists reports whether a vault was already created on this machine.
 func (s *VaultService) Exists() bool { return s.V.Exists() }
@@ -27,13 +38,16 @@ func (s *VaultService) Exists() bool { return s.V.Exists() }
 func (s *VaultService) IsUnlocked() bool { return s.V.IsUnlocked() }
 
 // Create makes a new vault protected by password.
-func (s *VaultService) Create(password string) error { return s.V.Create(password) }
+func (s *VaultService) Create(password string) error { return s.changed(s.V.Create(password)) }
 
 // Unlock opens the vault.
-func (s *VaultService) Unlock(password string) error { return s.V.Unlock(password) }
+func (s *VaultService) Unlock(password string) error { return s.changed(s.V.Unlock(password)) }
 
 // Lock closes the vault and wipes the key from memory.
-func (s *VaultService) Lock() { s.V.Lock() }
+func (s *VaultService) Lock() {
+	s.V.Lock()
+	_ = s.changed(nil)
+}
 
 // ChangePassword re-encrypts the vault with a new password.
 func (s *VaultService) ChangePassword(oldPassword, newPassword string) error {
@@ -66,12 +80,13 @@ func (s *VaultService) ChooseImportFile() (string, error) {
 
 // Import replaces the current vault with path, which must open with password.
 func (s *VaultService) Import(path, password string) error {
-	return s.V.ImportFrom(path, password)
+	return s.changed(s.V.ImportFrom(path, password))
 }
 
 // ServiceShutdown wipes the key when the app exits.
 func (s *VaultService) ServiceShutdown() error {
 	s.V.Lock()
+	_ = s.changed(nil)
 	return nil
 }
 
@@ -109,10 +124,26 @@ func (s *PricingService) Status() (pricing.Status, error) { return s.P.Status() 
 
 // --- Settings -------------------------------------------------------------
 
+// MCPStatus is the state of the local MCP server shown in the settings.
+type MCPStatus struct {
+	Enabled bool   `json:"enabled"`
+	Running bool   `json:"running"`
+	URL     string `json:"url"`
+	Error   string `json:"error"`   // e.g. port in use
+	Command string `json:"command"` // `claude mcp add …`, "" while disabled
+}
+
+// MCPControl keeps the MCP server in step with the settings.
+type MCPControl interface {
+	Sync()
+	Status() MCPStatus
+}
+
 // SettingsService exposes user preferences.
 type SettingsService struct {
-	S *settings.Service
-	P *portfolio.Service
+	S   *settings.Service
+	P   *portfolio.Service
+	MCP MCPControl
 }
 
 func (s *SettingsService) Get() (settings.Settings, error) { return s.S.Get() }
@@ -136,3 +167,24 @@ func (s *SettingsService) SetProgressView(v string) (settings.Settings, error) {
 }
 
 func (s *SettingsService) SetAPIKey(k string) (settings.Settings, error) { return s.S.SetAPIKey(k) }
+
+// MCPStatus reports the local MCP server state.
+func (s *SettingsService) MCPStatus() MCPStatus { return s.MCP.Status() }
+
+// SetMCPEnabled turns the MCP integration on or off.
+func (s *SettingsService) SetMCPEnabled(on bool) (MCPStatus, error) {
+	if _, err := s.S.SetMCPEnabled(on); err != nil {
+		return MCPStatus{}, err
+	}
+	s.MCP.Sync()
+	return s.MCP.Status(), nil
+}
+
+// RotateMCPToken issues a new MCP token; the old one stops working at once.
+func (s *SettingsService) RotateMCPToken() (MCPStatus, error) {
+	if _, err := s.S.RotateMCPToken(); err != nil {
+		return MCPStatus{}, err
+	}
+	s.MCP.Sync()
+	return s.MCP.Status(), nil
+}

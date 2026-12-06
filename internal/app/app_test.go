@@ -4,10 +4,13 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"net"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
+	"twentyonem/internal/app/services"
 	"twentyonem/internal/modules/portfolio"
 	"twentyonem/internal/modules/pricing"
 	"twentyonem/internal/modules/vault"
@@ -82,5 +85,46 @@ func TestClassify(t *testing.T) {
 		if p.Code != want {
 			t.Errorf("%v → %s, want %s", err, p.Code, want)
 		}
+	}
+}
+
+func TestMCPLifecycle(t *testing.T) {
+	v, _ := vault.New(vault.Options{
+		Path:   filepath.Join(t.TempDir(), "vault.21m"),
+		Params: crypto.KDFParams{MemoryKiB: 64, Iterations: 1, Parallelism: 1},
+	})
+	m := Wire(v, stubProvider{})
+	ln, _ := net.Listen("tcp", "127.0.0.1:0")
+	addr := ln.Addr().String()
+	ln.Close()
+	mc := newMCPControl(m, addr, func(PortfolioChanged) {})
+	vs := &services.VaultService{V: v, OnChange: mc.Sync}
+	ss := &services.SettingsService{S: m.Settings, P: m.Portfolio, MCP: mc}
+	t.Cleanup(vs.Lock)
+
+	if err := vs.Create("senha-de-teste"); err != nil {
+		t.Fatal(err)
+	}
+	if st := ss.MCPStatus(); st.Enabled || st.Running || st.Command != "" {
+		t.Fatalf("must start disabled: %+v", st)
+	}
+	st, err := ss.SetMCPEnabled(true)
+	if err != nil || !st.Running || !strings.Contains(st.Command, "http://"+addr+"/mcp") {
+		t.Fatalf("enable: %+v %v", st, err)
+	}
+	first := st.Command
+	if st, _ = ss.RotateMCPToken(); st.Command == first || !st.Running {
+		t.Fatalf("rotate: %+v", st)
+	}
+
+	vs.Lock()
+	if mc.srv.Status().Running {
+		t.Fatal("lock must stop the server")
+	}
+	if err := vs.Unlock("senha-de-teste"); err != nil || !mc.srv.Status().Running {
+		t.Fatalf("unlock must restart the server: %v", err)
+	}
+	if st, _ = ss.SetMCPEnabled(false); st.Running || st.Command != "" {
+		t.Fatalf("disable: %+v", st)
 	}
 }

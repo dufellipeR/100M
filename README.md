@@ -8,6 +8,7 @@ Desktop app (Linux e Windows) para acompanhar sua jornada **rumo a 1 bitcoin**, 
 - Gráfico da evolução do acumulado.
 - Cotação da CoinGecko por botão **Atualizar** (sem atualização ao vivo). A saúde da fonte fica sempre visível (🟢 ok · 🟡 desatualizado · 🔴 indisponível).
 - **Tudo criptografado em repouso** (Argon2id + XChaCha20-Poly1305). Sem a senha, nada abre.
+- **Integração com o Claude Code (MCP, opcional):** o Claude consulta a carteira e registra aportes novos.
 
 > ⚠️ **Não existe recuperação de senha.** Se esquecer a senha, os dados não podem ser recuperados. Faça backups em *Configurações → Exportar*: o backup continua criptografado.
 
@@ -19,6 +20,26 @@ Desktop app (Linux e Windows) para acompanhar sua jornada **rumo a 1 bitcoin**, 
 | Windows | `%AppData%\21M\vault.21m` |
 
 Para testar sem tocar no cofre real: `TWENTYONEM_VAULT=/tmp/teste.21m ./bin/twentyonem`.
+
+## Integração com o Claude Code (MCP)
+
+Com o 21M **aberto e desbloqueado**, o Claude Code pode consultar o progresso e os aportes e registrar aportes novos. Editar e excluir continuam só no app.
+
+1. Ative em *Configurações → Integração com o Claude*.
+2. Copie o comando exibido e rode uma vez no terminal. Ele tem este formato:
+   ```bash
+   claude mcp add --transport http --scope user 21m http://127.0.0.1:21210/mcp \
+     --header "Authorization: Bearer <token>"
+   ```
+3. No Claude Code, peça por exemplo: *"registra um aporte de 50.000 sats hoje, a R$ 600.000 o BTC"* ou *"quanto falta para 1 BTC?"*.
+
+| Ferramenta | O que faz |
+|---|---|
+| `get_summary` | Progresso, total, custo, preço médio, valor atual, P&L e status do preço |
+| `list_contributions` | Aportes, com filtro `from`/`to` (YYYY-MM-DD) e `limit` |
+| `add_contribution` | Registra um aporte (`date`, `amount`, `unit`, `price_brl` obrigatório, `usd_brl_rate` e `note` opcionais) |
+
+Segurança: o servidor escuta só em `127.0.0.1:21210`, exige o token e recusa requisições de navegador (header `Origin`) ou com `Host` diferente. *Gerar novo token* invalida o anterior; depois disso, rode o comando de novo (`claude mcp remove 21m` antes). Ao ativar, os dados da carteira vão para o contexto do Claude quando ele usa as ferramentas.
 
 ## Desenvolvimento
 
@@ -52,6 +73,7 @@ Monolito modular: cada módulo em `internal/modules/` é um pacote com fronteira
 ```
 internal/
   app/                composição + serviços Wails (camada fina)
+    mcpserver/        servidor MCP local (Streamable HTTP) para o Claude Code
   modules/
     vault/            arquivo cifrado, seções tipadas, export/import
     portfolio/        aportes, cálculos, marcos, timeline

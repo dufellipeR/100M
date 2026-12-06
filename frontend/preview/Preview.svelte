@@ -7,7 +7,18 @@
   import BrandMark from "$features/vault/BrandMark.svelte";
   import TxForm from "$features/portfolio/TxForm.svelte";
   import CreateVault from "$features/vault/CreateVault.svelte";
+  import McpSettings from "$features/settings/McpSettings.svelte";
+  import { settings } from "$features/settings/store.svelte";
   const params = new URLSearchParams(location.search);
+  // ?screen=mcp&mcp=off|on|error renders the Claude integration settings
+  const mcpState = params.get("mcp") ?? "on";
+  settings.mcp = {
+    enabled: mcpState !== "off",
+    running: mcpState === "on",
+    url: "http://127.0.0.1:21210/mcp",
+    error: mcpState === "error" ? "porta 21210 em uso" : "",
+    command: mcpState === "off" ? "" : 'claude mcp add --transport http --scope user 21m http://127.0.0.1:21210/mcp --header "Authorization: Bearer abcDEF123_-xyz"',
+  };
   // ?autotoggle=1 clicks the other view after load to exercise the replay
   if (params.get("autotoggle")) {
     setTimeout(() => (document.querySelector('[role="radio"][aria-checked="false"]') as HTMLElement | null)?.click(), 1600);
@@ -33,7 +44,9 @@
   ];
 </script>
 
-{#if params.get("screen") === "create"}
+{#if params.get("screen") === "mcp"}
+  <div class="mx-auto mt-10 max-w-2xl rounded-2xl border border-border bg-surface p-6"><McpSettings /></div>
+{:else if params.get("screen") === "create"}
   <CreateVault ondone={() => {}} onimport={() => {}} />
 {:else}
 <div class="flex min-h-screen flex-col">

@@ -72,12 +72,21 @@
 - [~] **T11.3** (Opcional) GitHub Actions com matriz ubuntu/windows: testes + artefatos.
 - [x] **T11.4** README: como rodar, compilar, onde fica o vault e o aviso sobre a senha.
 
+## Fase 12: Integração MCP (Claude Code)
+- [x] **T12.1** `settings`: `MCPEnabled`, `MCPToken`, `SetMCPEnabled`, `RotateMCPToken` (token gerado na primeira ativação) + testes. *(RF-08.2, 08.4)*
+- [x] **T12.2** `internal/app/mcpserver`: servidor Streamable HTTP com o go-sdk, middleware de auth/Host/Origin, `Start/Stop/Status`, ferramentas `get_summary`, `list_contributions`, `add_contribution` + testes (httptest: 401, Origin rejeitado, add válido/inválido, preço ausente). *(RF-08.1, 08.4, 08.5)*
+- [x] **T12.3** Ligar o ciclo de vida: start no unlock se estiver habilitado, stop no lock/shutdown/toggle. Emitir `portfolio:changed`. *(RF-08.3, 08.6)*
+- [x] **T12.4** `SettingsService`: `MCPStatus`, `SetMCPEnabled`, `RotateMCPToken` + bindings regenerados.
+- [x] **T12.5** UI: seção "Integração com o Claude" no `SettingsModal` (toggle com aviso de privacidade, status, comando copiável, gerar novo token). O store de portfolio escuta `portfolio:changed`, com toast e celebração. Validar no preview e no headless Chrome. *(RF-08.2, 08.4, 08.6)*
+- [~] **T12.6** README: como conectar (`claude mcp add --transport http 21m http://127.0.0.1:21210/mcp --header "Authorization: Bearer …"`) e um teste manual de ponta a ponta com o Claude Code.
+
 ---
 
 ### Status (2026-12-05)
 - `[x]` feito e testado (Go: `go test -race ./...` · Front: `vitest` + `svelte-check` sem erros).
 - **Pendente de validação manual:** rodar o app e revisar o visual (ponto de ajuste da T8.3). O WebKitGTK não abre dentro do ambiente isolado do assistente.
 - `[~]` **T11.2:** `bin/twentyonem.exe` compila a partir do Linux. Falta gerar o instalador NSIS (`makensis` ou CI) e testar em uma máquina Windows.
+- `[~]` **T12.6:** README feito. Falta o teste manual de ponta a ponta com o Claude Code no app real (a janela não abre no ambiente do assistente). Os testes Go cobrem o fluxo com o cliente MCP oficial.
 - `[~]` **T11.3:** workflow escrito em `.github/workflows/ci.yml`, ainda não executado (o repositório não tem remoto).
 
 ### Decisões confirmadas
